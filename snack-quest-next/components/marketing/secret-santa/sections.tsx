@@ -17,6 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_ALLOCATION,
+  SECRET_SANTA_CHECKOUT_PATH as CHECKOUT_PATH,
   SECRET_SANTA_DEADLINE_LABEL,
   formatKsh,
 } from '@/lib/campaigns/secretSanta';
@@ -34,7 +35,6 @@ import {
   AllocationBar,
   AvailabilityCard,
   BoxCtaLink,
-  CHECKOUT_PATH,
   ClosedNotice,
   Countdown,
   DeliveryPromise,
