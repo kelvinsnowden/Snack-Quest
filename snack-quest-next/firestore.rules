@@ -245,6 +245,14 @@ service cloud.firestore {
       }
     }
 
+    // seasonalCampaigns: the allocation ledger of a limited campaign
+    // (Secret Santa 2026). Read and written only by the server inside
+    // transactions; the public counter is served by
+    // GET /api/campaigns/secret-santa, never read from here directly.
+    match /seasonalCampaigns/{campaignId} {
+      allow read, write: if false; // Admin SDK only, always
+    }
+
     // packages: public product catalog for the conversation's box
     // presentation step (§5) — same public-read/admin-write shape as
     // campaigns' active-only rule.

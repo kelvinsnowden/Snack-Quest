@@ -80,4 +80,12 @@ export interface Package extends AuditFields {
    * undefined = no expiration set, never treated as "already expired".
    */
   offerExpiresAt?: Timestamp | null;
+  /**
+   * Set on a box that belongs to a limited seasonal campaign (§ Christmas
+   * pre-order campaign), e.g. `secret-santa-2026`. Such a box sells only
+   * through its campaign page: it is left out of `listActive()` like the
+   * rescue offer, so it never appears in Pick Your Box or the WhatsApp box
+   * list, and its orders count against the campaign's allocation.
+   */
+  campaignId?: string;
 }

@@ -188,7 +188,7 @@ class PackageRepository {
       .get();
     return snapshot.docs
       .map((doc) => ({ id: doc.id, data: doc.data() as Package }))
-      .filter(({ data }) => !data.isRescueOffer);
+      .filter(({ data }) => !data.isRescueOffer && !data.campaignId);
   }
 
   /**
