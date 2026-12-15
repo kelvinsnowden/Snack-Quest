@@ -56,8 +56,8 @@ import { offersGuaranteedPicks, validateGuaranteedPicks } from '@/lib/packages/g
 import { isOfferExpired } from '@/lib/packages/offerExpiry';
 import {
   SECRET_SANTA_DELIVERY_DAYS,
-  isSecretSantaDeliveryDate,
   isSecretSantaPackage,
+  secretSantaDeliveryDaysOpen,
   type SecretSantaDeliveryDate,
 } from '@/lib/campaigns/secretSanta';
 import { secretSantaRefusalMessage, secretSantaService } from './secretSantaService';
@@ -863,12 +863,22 @@ class ConversationService {
       if (input.collectOnDelivery) {
         throw new WebCheckoutValidationError('Secret Santa boxes are paid for when they are ordered.');
       }
-      if (!isSecretSantaDeliveryDate(input.deliveryDate)) {
+      // Only days that have not begun yet: an order on the morning of
+      // 21 December can have the 22nd, never the 21st. Once none is
+      // left the campaign is closed, and the allocation check below
+      // says so in its own words.
+      const openDays = secretSantaDeliveryDaysOpen(Date.now());
+      const choice = openDays.find((day) => day.date === input.deliveryDate);
+      if (!choice && openDays.length > 0) {
+        const options = openDays.map((day) => day.label).join(' or ');
+        const passed = SECRET_SANTA_DELIVERY_DAYS.find((day) => day.date === input.deliveryDate);
         throw new WebCheckoutValidationError(
-          `Choose a delivery day: ${SECRET_SANTA_DELIVERY_DAYS.map((day) => day.label).join(' or ')}.`,
+          passed
+            ? `${passed.label} is no longer available for new orders. Choose ${options}.`
+            : `Choose a delivery day: ${options}.`,
         );
       }
-      campaignDeliveryDate = input.deliveryDate;
+      campaignDeliveryDate = choice?.date ?? null;
     }
 
     // A customer mid-way through a WhatsApp conversation that a human

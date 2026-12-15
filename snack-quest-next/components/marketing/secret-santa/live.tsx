@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Gift, Lock } from 'lucide-react';
+import { ArrowRight, Gift, Lock, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_DEADLINE_LABEL,
   SECRET_SANTA_DEADLINE_MS,
+  secretSantaDeliveryPromise,
   timeLeftUntil,
 } from '@/lib/campaigns/secretSanta';
 import { useSecretSanta } from './SecretSantaStatusProvider';
@@ -200,6 +201,23 @@ export function PreorderLink({
       <Gift aria-hidden="true" />
       {label}
     </Link>
+  );
+}
+
+/**
+ * The delivery promise, as true at this moment: both days until 21
+ * December begins, then only the 22nd. Hidden once pre-orders close,
+ * when there is nothing left to promise a new visitor.
+ */
+export function DeliveryPromise({ className, withIcon = false }: { className?: string; withIcon?: boolean }) {
+  const { state, nowMs } = useSecretSanta();
+  const promise = secretSantaDeliveryPromise(nowMs);
+  if (state !== 'open' || !promise) return null;
+  return (
+    <p className={className}>
+      {withIcon ? <Truck aria-hidden="true" className="size-5 shrink-0 text-santa-lime" /> : null}
+      {promise}
+    </p>
   );
 }
 

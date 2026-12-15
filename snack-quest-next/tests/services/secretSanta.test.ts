@@ -27,7 +27,10 @@ import {
   SECRET_SANTA_BOXES,
   SECRET_SANTA_CAMPAIGN_ID,
   SECRET_SANTA_DEADLINE_MS,
+  SECRET_SANTA_DELIVERY_PROMISE,
   SECRET_SANTA_HOLD_MS,
+  secretSantaDeliveryDaysOpen,
+  secretSantaDeliveryPromise,
   secretSantaState,
   timeLeftUntil,
 } from '@/lib/campaigns/secretSanta';
@@ -183,6 +186,19 @@ describe('the campaign clock', () => {
     expect(secretSantaState(10, SECRET_SANTA_DEADLINE_MS)).toBe('closed');
     expect(secretSantaState(SECRET_SANTA_ALLOCATION, SECRET_SANTA_DEADLINE_MS - 1)).toBe('sold_out');
   });
+
+  it('offers 21 December for delivery only until that day begins in Nairobi', () => {
+    const dates = (iso: string) => secretSantaDeliveryDaysOpen(Date.parse(iso)).map((day) => day.date);
+    expect(dates('2026-12-20T23:59:59+03:00')).toEqual(['2026-12-21', '2026-12-22']);
+    // Midnight in Nairobi is still 20 December in UTC: the day must follow Kenya, not the server.
+    expect(dates('2026-12-21T00:00:00+03:00')).toEqual(['2026-12-22']);
+    expect(dates('2026-12-21T13:59:59+03:00')).toEqual(['2026-12-22']);
+
+    expect(secretSantaDeliveryPromise(Date.parse('2026-12-15T10:00:00+03:00'))).toBe(SECRET_SANTA_DELIVERY_PROMISE);
+    expect(secretSantaDeliveryPromise(Date.parse('2026-12-21T09:00:00+03:00'))).toBe(
+      'Order today for delivery on Tuesday 22 December.',
+    );
+  });
 });
 
 describe('the two boxes', () => {
@@ -304,6 +320,29 @@ describe('checking out a Secret Santa box', () => {
     expect(formatDeliveryLabel(delivery)).toContain('deliver on Monday 21 December');
     const shipments = await adminFirestore.collection('shipments').where('orderId', '==', orders.docs[0].id).get();
     expect(shipments.docs[0].data().scheduledDate).toBe('2026-12-21');
+  });
+
+  it('still takes 21 December up to midnight before it, then only 22 December', async () => {
+    vi.setSystemTime(new Date('2026-12-20T23:59:00+03:00'));
+    const lastMinute = await service().startWebCheckout(BUSINESS_ID, checkoutInput({ deliveryDate: '2026-12-21' }));
+    expect(lastMinute.checkoutSessionId).toBeTruthy();
+
+    // An order placed on the morning of the 21st can no longer arrive the same day.
+    vi.setSystemTime(new Date('2026-12-21T09:00:00+03:00'));
+    initiateStkPushMock.mockClear();
+    await expect(
+      service().startWebCheckout(BUSINESS_ID, checkoutInput({ phone: '0711000222', deliveryDate: '2026-12-21' })),
+    ).rejects.toThrow('Monday 21 December is no longer available for new orders. Choose Tuesday 22 December.');
+    await expect(
+      service().startWebCheckout(BUSINESS_ID, checkoutInput({ phone: '0711000222', deliveryDate: undefined })),
+    ).rejects.toThrow('Choose a delivery day: Tuesday 22 December.');
+    expect(initiateStkPushMock).not.toHaveBeenCalled();
+
+    const morning = await service().startWebCheckout(
+      BUSINESS_ID,
+      checkoutInput({ phone: '0711000222', deliveryDate: '2026-12-22' }),
+    );
+    expect(morning.checkoutSessionId).toBeTruthy();
   });
 });
 

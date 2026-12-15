@@ -11,7 +11,6 @@ import {
   PenLine,
   Smile,
   Sparkles,
-  Truck,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -19,7 +18,6 @@ import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_ALLOCATION,
   SECRET_SANTA_DEADLINE_LABEL,
-  SECRET_SANTA_DELIVERY_PROMISE,
   formatKsh,
 } from '@/lib/campaigns/secretSanta';
 import { SECRET_SANTA_HERO_PHOTO, SECRET_SANTA_IMAGES } from '@/lib/campaigns/secretSantaImages';
@@ -39,6 +37,7 @@ import {
   CHECKOUT_PATH,
   ClosedNotice,
   Countdown,
+  DeliveryPromise,
   PreorderLink,
 } from './live';
 import { LiveFigure } from './LiveFigure';
@@ -135,10 +134,10 @@ export function Hero() {
               <ArrowDown aria-hidden="true" />
             </a>
           </div>
-          <p className="mt-4 flex items-center gap-2 text-balance text-sm font-semibold text-santa-cream sm:text-base">
-            <Truck aria-hidden="true" className="size-5 shrink-0 text-santa-lime" />
-            {SECRET_SANTA_DELIVERY_PROMISE}
-          </p>
+          <DeliveryPromise
+            withIcon
+            className="mt-4 flex items-center gap-2 text-balance text-sm font-semibold text-santa-cream sm:text-base"
+          />
         </div>
       </div>
 
@@ -483,7 +482,7 @@ export function FinalCall() {
         <p className="mt-6 text-base font-bold text-santa-night">
           <LiveFigure figure="remaining" /> of {SECRET_SANTA_ALLOCATION} orders left · Closes 21 December, 2:00 PM EAT
         </p>
-        <p className="mt-2 text-base font-semibold text-santa-night/85">{SECRET_SANTA_DELIVERY_PROMISE}</p>
+        <DeliveryPromise className="mt-2 text-base font-semibold text-santa-night/85" />
         <p className="mt-8 font-display text-2xl uppercase tracking-wide text-white">The world in every bite.</p>
       </div>
     </section>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,9 +8,9 @@ import { ArrowLeft, ArrowRight, CalendarHeart, Check, Gift, Loader2, MapPin, Loc
 import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_DEADLINE_LABEL,
-  SECRET_SANTA_DELIVERY_DAYS,
   formatKsh,
   type SecretSantaBoxKey,
+  secretSantaDeliveryDaysOpen,
   type SecretSantaDeliveryDate,
 } from '@/lib/campaigns/secretSanta';
 import { SECRET_SANTA_IMAGES } from '@/lib/campaigns/secretSantaImages';
@@ -99,7 +99,7 @@ export function SecretSantaCheckout({
   initialBox: SecretSantaBoxKey | null;
 }) {
   const router = useRouter();
-  const { state, remaining, allocation } = useSecretSanta();
+  const { state, remaining, allocation, nowMs } = useSecretSanta();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const [step, setStep] = useState<Step>(initialBox ? 1 : 0);
@@ -110,7 +110,7 @@ export function SecretSantaCheckout({
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [deliveryDate, setDeliveryDate] = useState<SecretSantaDeliveryDate | null>(null);
+  const [pickedDate, setPickedDate] = useState<SecretSantaDeliveryDate | null>(null);
   const [deliveryMethod, setDeliveryMethod] = useState<'door' | 'pickup'>('door');
   const [addressText, setAddressText] = useState('');
   const [estate, setEstate] = useState('');
@@ -121,7 +121,13 @@ export function SecretSantaCheckout({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const box = boxes.find((candidate) => candidate.key === boxKey) ?? null;
-  const chosenDay = SECRET_SANTA_DELIVERY_DAYS.find((day) => day.date === deliveryDate) ?? null;
+  // Only days that have not begun: on 21 December just the 22nd is left,
+  // and with one day left it is chosen for them. A day picked before
+  // midnight that is no longer on offer is dropped, not sent.
+  const openDays = secretSantaDeliveryDaysOpen(nowMs);
+  const deliveryDate =
+    openDays.find((day) => day.date === pickedDate)?.date ?? (openDays.length === 1 ? openDays[0].date : null);
+  const chosenDay = openDays.find((day) => day.date === deliveryDate) ?? null;
 
   const quote = useCheckoutQuote({
     packageId: box?.packageId ?? null,
@@ -136,23 +142,22 @@ export function SecretSantaCheckout({
   const quoteMatches =
     quote !== null && (deliveryMethod === 'door' || (station !== null && quote.pricing.deliveryFeeKes === station.deliveryFeeKes));
 
-  const errors = useMemo(() => {
-    const phoneTrimmed = phone.trim();
-    const recipientPhoneTrimmed = recipientPhone.trim();
-    return {
-      box: box ? null : 'Choose a box to continue.',
-      recipientName: recipientName.trim().length >= 2 ? null : 'Tell us who this surprise is for.',
-      recipientPhone:
-        !recipientPhoneTrimmed || isValidKenyanPhone(recipientPhoneTrimmed)
-          ? null
-          : "That doesn't look like a Kenyan number. Try 07… or +2547…",
-      customerName: customerName.trim().length >= 2 ? null : 'Add your full name.',
-      phone: isValidKenyanPhone(phoneTrimmed) ? null : 'Add the M-Pesa number that will pay, as 07… or +2547…',
-      deliveryDate: deliveryDate ? null : 'Pick the day it should arrive.',
-      address: deliveryMethod === 'door' && !addressText.trim() ? 'Add the delivery address.' : null,
-      station: deliveryMethod === 'pickup' && !station ? 'Choose a pickup point.' : null,
-    };
-  }, [box, recipientName, recipientPhone, customerName, phone, deliveryDate, deliveryMethod, addressText, station]);
+  // Plain derived values: the React Compiler memoizes them.
+  const phoneTrimmed = phone.trim();
+  const recipientPhoneTrimmed = recipientPhone.trim();
+  const errors = {
+    box: box ? null : 'Choose a box to continue.',
+    recipientName: recipientName.trim().length >= 2 ? null : 'Tell us who this surprise is for.',
+    recipientPhone:
+      !recipientPhoneTrimmed || isValidKenyanPhone(recipientPhoneTrimmed)
+        ? null
+        : "That doesn't look like a Kenyan number. Try 07… or +2547…",
+    customerName: customerName.trim().length >= 2 ? null : 'Add your full name.',
+    phone: isValidKenyanPhone(phoneTrimmed) ? null : 'Add the M-Pesa number that will pay, as 07… or +2547…',
+    deliveryDate: deliveryDate ? null : 'Pick the day it should arrive.',
+    address: deliveryMethod === 'door' && !addressText.trim() ? 'Add the delivery address.' : null,
+    station: deliveryMethod === 'pickup' && !station ? 'Choose a pickup point.' : null,
+  };
 
   const stepErrors: Record<Step, (string | null)[]> = {
     0: [errors.box],
@@ -464,8 +469,8 @@ export function SecretSantaCheckout({
           <div className="mt-6 space-y-5">
             <fieldset>
               <legend className={labelClass}>Which day should it arrive?</legend>
-              <div className="mt-2 grid grid-cols-2 gap-3">
-                {SECRET_SANTA_DELIVERY_DAYS.map((day) => (
+              <div className={cn('mt-2 grid gap-3', openDays.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+                {openDays.map((day) => (
                   <label
                     key={day.date}
                     className={cn(
@@ -478,7 +483,7 @@ export function SecretSantaCheckout({
                       name="delivery-day"
                       value={day.date}
                       checked={deliveryDate === day.date}
-                      onChange={() => setDeliveryDate(day.date)}
+                      onChange={() => setPickedDate(day.date)}
                       className="sr-only"
                     />
                     <CalendarHeart aria-hidden="true" className="hidden size-6 shrink-0 text-santa-purple sm:block" />
@@ -489,6 +494,11 @@ export function SecretSantaCheckout({
                   </label>
                 ))}
               </div>
+              {openDays.length === 1 ? (
+                <p className="mt-2 text-sm text-santa-charcoal/70">
+                  We don&apos;t deliver on the day an order is placed, so orders from today arrive on {openDays[0].label}.
+                </p>
+              ) : null}
               {showError(errors.deliveryDate) ? (
                 <p className="mt-2 text-sm font-semibold text-santa-orange-strong">{errors.deliveryDate}</p>
               ) : null}

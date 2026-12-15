@@ -51,8 +51,23 @@ export type SecretSantaDeliveryDate = (typeof SECRET_SANTA_DELIVERY_DAYS)[number
 /** The line the page and checkout use to promise the delivery days. */
 export const SECRET_SANTA_DELIVERY_PROMISE = 'Delivered on 21 or 22 December. You pick the day.';
 
-export function isSecretSantaDeliveryDate(value: unknown): value is SecretSantaDeliveryDate {
-  return SECRET_SANTA_DELIVERY_DAYS.some((day) => day.date === value);
+/**
+ * The delivery days a new order can still pick. A day stops being offered
+ * at midnight East Africa Time as it begins: nothing is delivered the day
+ * it is ordered, so an order on the morning of 21 December arrives on the
+ * 22nd.
+ */
+export function secretSantaDeliveryDaysOpen(nowMs: number) {
+  return SECRET_SANTA_DELIVERY_DAYS.filter((day) => nowMs < Date.parse(`${day.date}T00:00:00+03:00`));
+}
+
+/** What the page promises about delivery right now; empty once no day is left. */
+export function secretSantaDeliveryPromise(nowMs: number): string {
+  const open = secretSantaDeliveryDaysOpen(nowMs);
+  if (open.length === SECRET_SANTA_DELIVERY_DAYS.length) {
+    return SECRET_SANTA_DELIVERY_PROMISE;
+  }
+  return open.length > 0 ? `Order today for delivery on ${open.map((day) => day.label).join(' or ')}.` : '';
 }
 
 export type SecretSantaBoxKey = 'discovery' | 'ultimate';
