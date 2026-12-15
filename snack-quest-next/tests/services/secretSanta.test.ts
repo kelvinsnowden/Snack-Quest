@@ -31,6 +31,7 @@ import {
   secretSantaState,
   timeLeftUntil,
 } from '@/lib/campaigns/secretSanta';
+import { formatDeliveryLabel } from '@/lib/delivery/format';
 import { FakeWhatsAppGateway } from '../helpers/fakeWhatsAppGateway';
 
 /**
@@ -70,6 +71,7 @@ function checkoutInput(overrides: Record<string, unknown> = {}) {
     deliveryMethod: 'pickup' as const,
     pickupStationId: stationId,
     gift: { recipientName: 'Auntie Njeri', recipientPhone: '0722000111', message: 'Merry Christmas!' },
+    deliveryDate: '2026-12-22',
     ...overrides,
   };
 }
@@ -275,6 +277,33 @@ describe('checking out a Secret Santa box', () => {
     });
     const orders = await adminFirestore.collection('orders').where('businessId', '==', BUSINESS_ID).get();
     expect(orders.docs[0].data().gift).toEqual({ recipientName: 'Baba', recipientPhone: '254722000111', message: note });
+  });
+
+  it('needs one of the two delivery days, and puts the chosen day on the order and its shipment', async () => {
+    await expect(service().startWebCheckout(BUSINESS_ID, checkoutInput({ deliveryDate: undefined }))).rejects.toThrow(
+      'Choose a delivery day: Monday 21 December or Tuesday 22 December.',
+    );
+    // Christmas Eve is not one of the days on offer, whatever the browser sends.
+    await expect(
+      service().startWebCheckout(BUSINESS_ID, checkoutInput({ deliveryDate: '2026-12-24' })),
+    ).rejects.toBeInstanceOf(WebCheckoutValidationError);
+    expect(initiateStkPushMock).not.toHaveBeenCalled();
+
+    const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput({ deliveryDate: '2026-12-21' }));
+    await service().handlePaymentResult({
+      status: 'succeeded',
+      ...(await paymentFor(result.checkoutSessionId)),
+      amountKes: result.pricing.totalKes,
+      mpesaReceiptNumber: 'SANTA00009',
+    });
+
+    const orders = await adminFirestore.collection('orders').where('businessId', '==', BUSINESS_ID).get();
+    const delivery = orders.docs[0].data().delivery;
+    expect(delivery.scheduledDate).toBe('2026-12-21');
+    // What the team booking the courier sees, in the new-order alert and the deliveries queue.
+    expect(formatDeliveryLabel(delivery)).toContain('deliver on Monday 21 December');
+    const shipments = await adminFirestore.collection('shipments').where('orderId', '==', orders.docs[0].id).get();
+    expect(shipments.docs[0].data().scheduledDate).toBe('2026-12-21');
   });
 });
 

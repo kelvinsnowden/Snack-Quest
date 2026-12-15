@@ -54,7 +54,12 @@ import { deliveryZoneRuleRepository } from '@/repositories/deliveryZoneRuleRepos
 import { snackItemRepository } from '@/repositories/snackItemRepository';
 import { offersGuaranteedPicks, validateGuaranteedPicks } from '@/lib/packages/guaranteedPicks';
 import { isOfferExpired } from '@/lib/packages/offerExpiry';
-import { isSecretSantaPackage } from '@/lib/campaigns/secretSanta';
+import {
+  SECRET_SANTA_DELIVERY_DAYS,
+  isSecretSantaDeliveryDate,
+  isSecretSantaPackage,
+  type SecretSantaDeliveryDate,
+} from '@/lib/campaigns/secretSanta';
 import { secretSantaRefusalMessage, secretSantaService } from './secretSantaService';
 import { RESCUE_OFFER_EVENTS } from '@/lib/analytics/rescueOfferEvents';
 import { CREATOR_PACKAGE_DISCOUNT_KES } from '@/lib/creators/creatorCheckoutDiscount';
@@ -420,6 +425,8 @@ export interface WebCheckoutInput {
   contactPhone?: string;
   /** Raw, unvalidated — `parseGiftDetails` normalizes and rejects (§ send a box as a gift). */
   gift?: { recipientName?: string; recipientPhone?: string; message?: string };
+  /** YYYY-MM-DD. Required for a Secret Santa box, which is delivered on a day the buyer picks; ignored otherwise. */
+  deliveryDate?: string;
   /** A business-issued discount code as the customer typed it (§ discount codes). Distinct from `referralCode`, which names a creator and pays commission. */
   discountCode?: string;
   referralCode?: string;
@@ -843,6 +850,7 @@ class ConversationService {
      * an unpaid order must not hold one of the 50.
      */
     const isCampaignCheckout = requested.some((item) => isSecretSantaPackage(item.packageId));
+    let campaignDeliveryDate: SecretSantaDeliveryDate | null = null;
     if (isCampaignCheckout) {
       if (requested.length > 1 || requested[0].quantity !== 1) {
         throw new WebCheckoutValidationError(
@@ -855,6 +863,12 @@ class ConversationService {
       if (input.collectOnDelivery) {
         throw new WebCheckoutValidationError('Secret Santa boxes are paid for when they are ordered.');
       }
+      if (!isSecretSantaDeliveryDate(input.deliveryDate)) {
+        throw new WebCheckoutValidationError(
+          `Choose a delivery day: ${SECRET_SANTA_DELIVERY_DAYS.map((day) => day.label).join(' or ')}.`,
+        );
+      }
+      campaignDeliveryDate = input.deliveryDate;
     }
 
     // A customer mid-way through a WhatsApp conversation that a human
@@ -963,7 +977,11 @@ class ConversationService {
       claimedDiscount = effectFor(claim.discount, 0);
     }
 
-    const { delivery, stateBlob } = await this.buildWebDeliveryDetails(businessId, county, input);
+    const built = await this.buildWebDeliveryDetails(businessId, county, input);
+    const { stateBlob } = built;
+    // The day the buyer picked travels with the address, onto the
+    // snapshot and the order, where the team booking the courier reads it.
+    const delivery = campaignDeliveryDate ? { ...built.delivery, scheduledDate: campaignDeliveryDate } : built.delivery;
 
     /*
      * A place in the campaign's allocation, taken before the M-Pesa

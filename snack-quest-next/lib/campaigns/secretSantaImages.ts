@@ -8,7 +8,7 @@
  * so the page is finished with or without a photo in any slot.
  *
  * `fit: 'contain'` is for a cut-out on a transparent background (the
- * product shot used in the hero today); every lifestyle photograph should
+ * Ultimate box's product shot today); every lifestyle photograph should
  * use the default, `'cover'`, which fills its frame.
  *
  * The two boxes can also be given a photo from Admin → Products (the
@@ -25,14 +25,29 @@ export interface CampaignImage {
 
 export type CampaignImageSlot = CampaignImage | null;
 
-export const SECRET_SANTA_IMAGES = {
-  /** The hero: ideally a festive unboxing photo, kraft box and Asian snacks, people delighted. */
-  hero: {
-    src: '/snack-box-hero.webp',
-    alt: 'A Snack Quest kraft box bursting with Asian snacks from Japan, Korea and beyond',
-    fit: 'contain',
-  } as CampaignImageSlot,
+/**
+ * The hero photograph, supplied in two shapes. Each screen downloads only
+ * its own: the wide one from 1024px up, the tall one below that.
+ *
+ * Both are composed with empty space for the text: the left side of the
+ * wide photo, the top of the tall one. A replacement should keep that
+ * composition, with its sizes updated here. `clearTop` is the share of
+ * the tall photo's height, from the top, with no people in it: the hero
+ * lays its buttons over exactly that much.
+ */
+export interface HeroPhoto {
+  alt: string;
+  desktop: { src: string; width: number; height: number };
+  mobile: { src: string; width: number; height: number; clearTop: number };
+}
 
+export const SECRET_SANTA_HERO_PHOTO: HeroPhoto = {
+  alt: 'Two friends laughing as they open a Snack Quest box of Asian snacks beside a Christmas tree',
+  desktop: { src: '/secret-santa/hero-desktop.webp', width: 1672, height: 941 },
+  mobile: { src: '/secret-santa/hero-mobile.webp', width: 1024, height: 1536, clearTop: 0.3 },
+};
+
+export const SECRET_SANTA_IMAGES = {
   /** The three highlights under "This Christmas, give something unexpected". */
   story: {
     discover: null as CampaignImageSlot,

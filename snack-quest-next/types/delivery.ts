@@ -123,6 +123,13 @@ export interface DeliveryDetails {
    * is what staff should be shown rather than a guess.
    */
   serviceLevel?: FargoServiceLevel | null;
+  /**
+   * The day the buyer chose for delivery, as YYYY-MM-DD in East Africa
+   * Time, when what they bought lets them choose one (§ Christmas
+   * pre-order campaign: 21 or 22 December). Absent on every other order,
+   * which ships as soon as it is booked.
+   */
+  scheduledDate?: string | null;
   courierShipmentRef: string | null;
   trackingUrl: string | null;
 }

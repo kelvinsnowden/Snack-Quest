@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { serviceLevelLabel } from '@/lib/delivery/deliveryPricing';
+import { formatScheduledDate } from '@/lib/delivery/format';
 import { requireStaffSession } from '@/lib/auth/session';
 import { hasPermission } from '@/lib/auth/permissions';
 import { CorrectManualPaymentDialog } from '@/components/admin/CorrectManualPaymentDialog';
@@ -376,6 +377,9 @@ export default async function AdminOrderDetailPage({
                 label="Speed"
                 value={serviceLevelLabel(delivery.serviceLevel) ?? 'Not recorded'}
               />
+            ) : null}
+            {delivery.scheduledDate ? (
+              <DetailRow label="Deliver on" value={<span className="font-semibold">{formatScheduledDate(delivery.scheduledDate)}</span>} />
             ) : null}
             <DetailRow label="Provider" value={<span className="capitalize">{delivery.provider}</span>} />
             <DetailRow label="Status" value={<span className="capitalize">{delivery.status.replace(/_/g, ' ')}</span>} />

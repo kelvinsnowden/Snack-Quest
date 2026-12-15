@@ -111,7 +111,6 @@ export function SantaPhoto({
   fallbackIcon: FallbackIcon,
   fallbackTone = 'purple',
   sizes,
-  priority = false,
   className,
   iconClassName,
 }: {
@@ -121,7 +120,6 @@ export function SantaPhoto({
   fallbackIcon: LucideIcon;
   fallbackTone?: 'purple' | 'orange' | 'lime' | 'night';
   sizes: string;
-  priority?: boolean;
   className?: string;
 }) {
   if (slot) {
@@ -132,7 +130,6 @@ export function SantaPhoto({
           alt={slot.alt}
           fill
           sizes={sizes}
-          priority={priority}
           className={slot.fit === 'contain' ? 'object-contain' : 'object-cover'}
           style={slot.position ? { objectPosition: slot.position } : undefined}
         />

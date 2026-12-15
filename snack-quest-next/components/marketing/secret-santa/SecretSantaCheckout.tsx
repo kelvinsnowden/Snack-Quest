@@ -4,12 +4,14 @@ import { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ArrowRight, Check, Gift, Loader2, MapPin, Lock, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarHeart, Check, Gift, Loader2, MapPin, Lock, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_DEADLINE_LABEL,
+  SECRET_SANTA_DELIVERY_DAYS,
   formatKsh,
   type SecretSantaBoxKey,
+  type SecretSantaDeliveryDate,
 } from '@/lib/campaigns/secretSanta';
 import { SECRET_SANTA_IMAGES } from '@/lib/campaigns/secretSantaImages';
 import { isValidKenyanPhone } from '@/lib/checkout/phone';
@@ -108,6 +110,7 @@ export function SecretSantaCheckout({
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [deliveryDate, setDeliveryDate] = useState<SecretSantaDeliveryDate | null>(null);
   const [deliveryMethod, setDeliveryMethod] = useState<'door' | 'pickup'>('door');
   const [addressText, setAddressText] = useState('');
   const [estate, setEstate] = useState('');
@@ -118,6 +121,7 @@ export function SecretSantaCheckout({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const box = boxes.find((candidate) => candidate.key === boxKey) ?? null;
+  const chosenDay = SECRET_SANTA_DELIVERY_DAYS.find((day) => day.date === deliveryDate) ?? null;
 
   const quote = useCheckoutQuote({
     packageId: box?.packageId ?? null,
@@ -144,16 +148,17 @@ export function SecretSantaCheckout({
           : "That doesn't look like a Kenyan number. Try 07… or +2547…",
       customerName: customerName.trim().length >= 2 ? null : 'Add your full name.',
       phone: isValidKenyanPhone(phoneTrimmed) ? null : 'Add the M-Pesa number that will pay, as 07… or +2547…',
+      deliveryDate: deliveryDate ? null : 'Pick the day it should arrive.',
       address: deliveryMethod === 'door' && !addressText.trim() ? 'Add the delivery address.' : null,
       station: deliveryMethod === 'pickup' && !station ? 'Choose a pickup point.' : null,
     };
-  }, [box, recipientName, recipientPhone, customerName, phone, deliveryMethod, addressText, station]);
+  }, [box, recipientName, recipientPhone, customerName, phone, deliveryDate, deliveryMethod, addressText, station]);
 
   const stepErrors: Record<Step, (string | null)[]> = {
     0: [errors.box],
     1: [errors.recipientName, errors.recipientPhone],
     2: [errors.customerName, errors.phone],
-    3: [errors.address, errors.station],
+    3: [errors.deliveryDate, errors.address, errors.station],
     4: [],
   };
 
@@ -201,6 +206,7 @@ export function SecretSantaCheckout({
           email: email.trim() || undefined,
           county: deliveryMethod === 'pickup' ? (station?.county ?? '') : 'Nairobi',
           deliveryMethod,
+          deliveryDate,
           ...(deliveryMethod === 'pickup'
             ? { pickupStationId: station?.id }
             : {
@@ -457,6 +463,38 @@ export function SecretSantaCheckout({
         {step === 3 ? (
           <div className="mt-6 space-y-5">
             <fieldset>
+              <legend className={labelClass}>Which day should it arrive?</legend>
+              <div className="mt-2 grid grid-cols-2 gap-3">
+                {SECRET_SANTA_DELIVERY_DAYS.map((day) => (
+                  <label
+                    key={day.date}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-4 transition duration-150 ease-out focus-within:ring-4 focus-within:ring-santa-purple/30',
+                      deliveryDate === day.date ? 'border-santa-orange bg-santa-orange/5' : 'border-santa-kraft/30',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="delivery-day"
+                      value={day.date}
+                      checked={deliveryDate === day.date}
+                      onChange={() => setDeliveryDate(day.date)}
+                      className="sr-only"
+                    />
+                    <CalendarHeart aria-hidden="true" className="hidden size-6 shrink-0 text-santa-purple sm:block" />
+                    <span>
+                      <span className="block font-extrabold text-santa-night">{day.label.split(' ')[0]}</span>
+                      <span className="block text-sm text-santa-charcoal/70">{day.label.split(' ').slice(1).join(' ')}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              {showError(errors.deliveryDate) ? (
+                <p className="mt-2 text-sm font-semibold text-santa-orange-strong">{errors.deliveryDate}</p>
+              ) : null}
+            </fieldset>
+
+            <fieldset>
               <legend className={labelClass}>Delivery</legend>
               <div className="mt-2 grid gap-3 sm:grid-cols-2">
                 {(
@@ -553,6 +591,7 @@ export function SecretSantaCheckout({
                   Delivery
                   <span className="block text-sm text-santa-charcoal/60">
                     {deliveryMethod === 'door' ? 'To the door' : station?.name}
+                    {chosenDay ? ` · ${chosenDay.short}` : ''}
                   </span>
                 </dt>
                 <dd className="font-bold tabular-nums text-santa-night">
@@ -581,7 +620,9 @@ export function SecretSantaCheckout({
                 </button>
               </div>
               <div className="rounded-2xl border-2 border-santa-kraft/25 p-4">
-                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-santa-purple">Delivered to</p>
+                <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-santa-purple">
+                  {chosenDay ? `Arrives ${chosenDay.label}` : 'Delivered to'}
+                </p>
                 <p className="mt-1 font-bold text-santa-night">
                   {deliveryMethod === 'door' ? addressText.trim() : station?.name}
                 </p>

@@ -9,6 +9,7 @@ import { ShipmentStatusBadge } from '@/components/admin/ShipmentStatusBadge';
 import { ShipmentStatusActions } from '@/components/admin/ShipmentStatusActions';
 import { CompleteManualBookingDialog } from '@/components/admin/CompleteManualBookingDialog';
 import { SHIPMENT_STATUS_LABELS } from '@/lib/delivery/transitions';
+import { formatScheduledDate } from '@/lib/delivery/format';
 import type { ShipmentStatus } from '@/types';
 
 export const metadata: Metadata = { title: 'Deliveries' };
@@ -87,6 +88,11 @@ export default async function AdminDeliveriesPage({
                       <Link href={`/admin/deliveries/${id}`} className="block">
                         <span className="font-medium text-foreground">{data.recipientName}</span>
                         <span className="block text-caption text-muted-foreground tabular-nums">{data.recipientPhone}</span>
+                        {data.scheduledDate ? (
+                          <span className="mt-1 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-caption font-semibold text-primary">
+                            Deliver on {formatScheduledDate(data.scheduledDate, 'short')}
+                          </span>
+                        ) : null}
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-foreground capitalize">

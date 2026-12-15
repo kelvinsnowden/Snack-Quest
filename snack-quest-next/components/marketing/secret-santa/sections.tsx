@@ -1,4 +1,5 @@
-import Image from 'next/image';
+import type { CSSProperties } from 'react';
+import Image, { getImageProps } from 'next/image';
 import {
   ArrowDown,
   Baby,
@@ -10,6 +11,7 @@ import {
   PenLine,
   Smile,
   Sparkles,
+  Truck,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -17,9 +19,10 @@ import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_ALLOCATION,
   SECRET_SANTA_DEADLINE_LABEL,
+  SECRET_SANTA_DELIVERY_PROMISE,
   formatKsh,
 } from '@/lib/campaigns/secretSanta';
-import { SECRET_SANTA_IMAGES } from '@/lib/campaigns/secretSantaImages';
+import { SECRET_SANTA_HERO_PHOTO, SECRET_SANTA_IMAGES } from '@/lib/campaigns/secretSantaImages';
 import type { SecretSantaBox } from '@/services/secretSantaService';
 import {
   Bauble,
@@ -57,20 +60,63 @@ function displayTitle(...classes: Parameters<typeof cn>) {
   return cn('font-display uppercase tracking-tight', ...classes, 'leading-[0.95]');
 }
 
+/**
+ * The hero photograph as one `<picture>`, so each screen downloads only its
+ * own shape (§ Christmas pre-order campaign, hero art direction).
+ *
+ * Below 1024px the tall photo sits in the flow under the buttons, pulled up
+ * by exactly its empty top, so the buttons lie over the blurred wall and
+ * the people start right beneath them; a mask melts its top and foot into
+ * the purple. From 1024px the wide photo fills the section, under a purple
+ * veil across its empty left side where the text sits.
+ */
+function HeroPhotoBackdrop() {
+  const photo = SECRET_SANTA_HERO_PHOTO;
+  const common = { alt: photo.alt, sizes: '100vw', loading: 'eager' as const, fetchPriority: 'high' as const };
+  const {
+    props: { srcSet: desktopSrcSet },
+  } = getImageProps({ ...common, ...photo.desktop });
+  const {
+    props: { srcSet: mobileSrcSet, ...img },
+  } = getImageProps({ ...common, src: photo.mobile.src, width: photo.mobile.width, height: photo.mobile.height });
+  // A percentage margin is a share of the width, so this is the tall
+  // photo's empty top in its own height, whatever the screen.
+  const overlap = `${((photo.mobile.clearTop * photo.mobile.height) / photo.mobile.width) * 100}%`;
+
+  return (
+    <div
+      className="relative -z-10 -mt-[var(--hero-overlap)] aspect-[var(--hero-ratio)] w-full [mask-image:linear-gradient(180deg,transparent_0%,black_30%,black_84%,transparent_100%)] lg:absolute lg:inset-0 lg:mt-0 lg:aspect-auto lg:[mask-image:none]"
+      style={{ '--hero-overlap': overlap, '--hero-ratio': `${photo.mobile.width} / ${photo.mobile.height}` } as CSSProperties}
+    >
+      <picture>
+        <source media="(min-width: 1024px)" srcSet={desktopSrcSet} sizes="100vw" />
+        <img {...img} alt={photo.alt} srcSet={mobileSrcSet} className="absolute inset-0 size-full object-cover lg:object-[100%_35%]" />
+      </picture>
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 hidden bg-[linear-gradient(90deg,var(--color-santa-night)_0%,color-mix(in_oklab,var(--color-santa-night)_90%,transparent)_30%,color-mix(in_oklab,var(--color-santa-night)_45%,transparent)_48%,transparent_64%)] lg:block"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 hidden h-40 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-santa-night)_70%,transparent),transparent)] lg:block"
+      />
+    </div>
+  );
+}
+
 export function Hero() {
-  const hero = SECRET_SANTA_IMAGES.hero;
   return (
     <section
       id="secret-santa-hero"
       aria-labelledby="secret-santa-title"
       className="relative isolate overflow-hidden bg-santa-night text-santa-cream"
     >
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_70%_35%,var(--color-santa-purple)_0%,transparent_60%),radial-gradient(ellipse_at_10%_90%,rgb(255_122_0/0.35)_0%,transparent_55%)]" />
+      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_70%_20%,var(--color-santa-purple)_0%,transparent_60%),radial-gradient(ellipse_at_10%_90%,rgb(255_122_0/0.35)_0%,transparent_55%)]" />
       <SnowSpeckle className="-z-10" />
       <StringLights count={18} />
 
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-12 pt-2 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-10 lg:px-8 lg:pb-20">
-        <div>
+      <div className="mx-auto max-w-6xl px-4 pt-2 sm:px-6 lg:px-8">
+        <div className="lg:max-w-[37rem]">
           <Eyebrow className="bg-white/10 text-santa-lime ring-1 ring-santa-lime/30">
             <span aria-hidden="true">🎄</span> Snack Quest Secret Santa 2026
           </Eyebrow>
@@ -79,48 +125,33 @@ export function Hero() {
             <span className="whitespace-nowrap text-santa-lime">coming.</span>
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-santa-cream/85 sm:text-lg">
-            Surprise someone you love with a mystery box packed with exciting Asian snacks. New flavours,
-            unexpected treats and a Christmas surprise they won&apos;t see coming.
+            Surprise someone you love with a mystery box packed with exciting Asian snacks. New flavours and
+            unexpected treats from Japan, Korea and beyond.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <PreorderLink className="sm:whitespace-nowrap" />
-            <a href="#boxes" className={cn(santaSecondaryCta, 'text-santa-cream sm:whitespace-nowrap')}>
+            <a href="#boxes" className={cn(santaSecondaryCta, 'bg-santa-night/40 text-santa-cream backdrop-blur-sm sm:whitespace-nowrap')}>
               Explore the boxes
               <ArrowDown aria-hidden="true" />
             </a>
           </div>
-
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            <AvailabilityCard />
-            <div className="rounded-3xl border border-white/15 bg-white/5 p-4">
-              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-santa-glow">Pre-orders close in</p>
-              <Countdown className="mt-3" />
-              <p className="mt-2 text-xs text-santa-cream/70">21 Dec 2026, 2:00 PM EAT</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-          <div aria-hidden="true" className="absolute inset-[8%] -z-10 rounded-full bg-santa-orange/40 blur-3xl" />
-          <div aria-hidden="true" className="absolute inset-[18%] -z-10 rounded-full bg-santa-lime/25 blur-3xl" />
-          <Bauble tone="lime" className="absolute left-[6%] top-[4%] h-16 w-12 rotate-[-10deg]" />
-          <Bauble tone="orange" className="absolute right-[4%] top-[14%] h-12 w-9 rotate-[14deg]" />
-          <Bauble tone="purple" className="absolute bottom-[10%] left-[2%] h-12 w-9 rotate-[8deg]" />
-          <SantaPhoto
-            slot={hero}
-            fallbackIcon={Gift}
-            sizes="(min-width: 1024px) 520px, 90vw"
-            priority
-            className={cn(
-              'aspect-square w-full',
-              hero?.fit === 'contain' ? 'animate-santa-float drop-shadow-[0_30px_40px_rgb(0_0_0/0.45)]' : 'rounded-[2rem] ring-4 ring-santa-glow/40',
-            )}
-          />
-          <p className="absolute bottom-2 right-2 rotate-[-4deg] rounded-2xl bg-santa-lime px-4 py-2 text-center text-sm font-extrabold uppercase leading-tight text-santa-night shadow-santa-card sm:text-base">
-            The world in
-            <br />
-            every bite
+          <p className="mt-4 flex items-center gap-2 text-balance text-sm font-semibold text-santa-cream sm:text-base">
+            <Truck aria-hidden="true" className="size-5 shrink-0 text-santa-lime" />
+            {SECRET_SANTA_DELIVERY_PROMISE}
           </p>
+        </div>
+      </div>
+
+      <HeroPhotoBackdrop />
+
+      <div className="mx-auto -mt-12 max-w-6xl px-4 pb-12 sm:px-6 lg:mt-8 lg:px-8 lg:pb-20">
+        <div className="grid gap-3 sm:grid-cols-2 lg:max-w-[37rem]">
+          <AvailabilityCard className="bg-santa-night/60 backdrop-blur-md" />
+          <div className="rounded-3xl border border-white/15 bg-santa-night/60 p-4 backdrop-blur-md">
+            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-santa-glow">Pre-orders close in</p>
+            <Countdown className="mt-3" />
+            <p className="mt-2 text-xs text-santa-cream/70">21 Dec 2026, 2:00 PM EAT</p>
+          </div>
         </div>
       </div>
     </section>
@@ -452,6 +483,7 @@ export function FinalCall() {
         <p className="mt-6 text-base font-bold text-santa-night">
           <LiveFigure figure="remaining" /> of {SECRET_SANTA_ALLOCATION} orders left · Closes 21 December, 2:00 PM EAT
         </p>
+        <p className="mt-2 text-base font-semibold text-santa-night/85">{SECRET_SANTA_DELIVERY_PROMISE}</p>
         <p className="mt-8 font-display text-2xl uppercase tracking-wide text-white">The world in every bite.</p>
       </div>
     </section>

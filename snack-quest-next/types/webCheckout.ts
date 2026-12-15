@@ -77,6 +77,11 @@ export interface WebCheckoutRequest {
     recipientPhone?: string;
     message?: string;
   };
+  /**
+   * YYYY-MM-DD. Only a Secret Santa box takes one, and requires it: the
+   * buyer picks 21 or 22 December (§ Christmas pre-order campaign).
+   */
+  deliveryDate?: string;
   referralCode?: string;
   /**
    * A business-issued discount code (§ discount codes).

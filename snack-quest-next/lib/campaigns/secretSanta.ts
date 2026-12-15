@@ -36,6 +36,25 @@ export const SECRET_SANTA_DEADLINE_LABEL = 'Monday, 21 December 2026, at 2:00 PM
  */
 export const SECRET_SANTA_HOLD_MS = 15 * 60 * 1000;
 
+/**
+ * The days a Secret Santa box can be delivered on. The buyer picks one at
+ * checkout, it is saved on the order's delivery (`scheduledDate`), and the
+ * server refuses any other date. Door and pickup alike.
+ */
+export const SECRET_SANTA_DELIVERY_DAYS = [
+  { date: '2026-12-21', label: 'Monday 21 December', short: 'Mon 21 Dec' },
+  { date: '2026-12-22', label: 'Tuesday 22 December', short: 'Tue 22 Dec' },
+] as const;
+
+export type SecretSantaDeliveryDate = (typeof SECRET_SANTA_DELIVERY_DAYS)[number]['date'];
+
+/** The line the page and checkout use to promise the delivery days. */
+export const SECRET_SANTA_DELIVERY_PROMISE = 'Delivered on 21 or 22 December. You pick the day.';
+
+export function isSecretSantaDeliveryDate(value: unknown): value is SecretSantaDeliveryDate {
+  return SECRET_SANTA_DELIVERY_DAYS.some((day) => day.date === value);
+}
+
 export type SecretSantaBoxKey = 'discovery' | 'ultimate';
 
 export interface SecretSantaBoxDefinition {
