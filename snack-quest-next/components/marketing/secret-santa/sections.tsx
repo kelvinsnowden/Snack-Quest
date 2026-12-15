@@ -97,7 +97,7 @@ export function Hero() {
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_70%_20%,var(--color-santa-purple)_0%,transparent_60%),radial-gradient(ellipse_at_10%_90%,rgb(255_122_0/0.35)_0%,transparent_55%)]" />
       <SnowSpeckle className="-z-10" />
-      <StringLights count={18} />
+      <StringLights />
 
       <div className="mx-auto max-w-6xl px-4 pt-2 sm:px-6 lg:px-8">
         <div className="lg:max-w-[37rem]">

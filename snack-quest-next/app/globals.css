@@ -663,22 +663,76 @@ body {
   --color-santa-glow: #ffd88a;
   --color-santa-kraft: #c89b6d;
 
-  --shadow-santa-glow: 0 0 24px 4px rgb(255 216 138 / 0.45);
   --shadow-santa-card: 0 24px 64px -24px rgb(27 10 69 / 0.45);
 }
 
-/* Bulbs on the string lights twinkle out of step with each other. */
-@keyframes santa-twinkle {
-  0%,
-  100% {
+/*
+ * The string lights (components/marketing/secret-santa/decor.tsx). The
+ * garland powers up as each bulb's glow switches on, from the middle of
+ * the screen outwards (--on), then every glow twinkles on its own rhythm
+ * (--twinkle, --twinkle-delay). Only opacity and transform move, so the
+ * motion stays on the compositor.
+ */
+.santa-garland {
+  animation: santa-garland-on 0.9s ease-out var(--on, 0s) both;
+}
+@keyframes santa-garland-on {
+  from {
+    opacity: 0.35;
+  }
+  to {
     opacity: 1;
   }
-  50% {
-    opacity: 0.7;
+}
+.santa-bulb {
+  position: absolute;
+  width: 7.5%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgb(255 240 200 / 0.95) 0%,
+    rgb(255 208 120 / 0.55) 22%,
+    rgb(255 176 64 / 0.18) 45%,
+    transparent 70%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.85;
+  transform: translate(-50%, -50%);
+  animation:
+    santa-bulb-on 0.7s ease-out var(--on, 0s) both,
+    santa-bulb-twinkle var(--twinkle, 3s) ease-in-out calc(var(--on, 0s) + 0.7s + var(--twinkle-delay, 0s)) infinite;
+}
+@keyframes santa-bulb-on {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.3);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1);
   }
 }
-.animate-santa-twinkle {
-  animation: santa-twinkle 2.4s ease-in-out infinite;
+@keyframes santa-bulb-twinkle {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: translate(-50%, -50%) scale(0.85);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .santa-garland,
+  .santa-bulb {
+    animation: none;
+  }
 }
 
 /* A countdown digit arriving: the number that changed slides in from above. */

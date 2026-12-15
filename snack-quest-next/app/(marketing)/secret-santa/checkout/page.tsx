@@ -44,7 +44,7 @@ export default async function SecretSantaCheckoutPage({
     <SecretSantaStatusProvider initial={status}>
       <div className="min-h-full bg-santa-cream">
         <div className="relative bg-santa-night">
-          <StringLights count={14} />
+          <StringLights compact />
           <div className="mx-auto max-w-4xl px-4 pb-6 sm:px-6">
             <Link
               href="/secret-santa"
