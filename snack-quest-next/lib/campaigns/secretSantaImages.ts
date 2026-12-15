@@ -79,11 +79,34 @@ export const SECRET_SANTA_IMAGES = {
 
   /** "Who deserves a little Asian snack adventure?" */
   recipients: {
-    'uncles-aunties': null as CampaignImageSlot,
-    parents: null as CampaignImageSlot,
-    siblings: null as CampaignImageSlot,
-    friends: null as CampaignImageSlot,
-    'special-someone': null as CampaignImageSlot,
-    children: null as CampaignImageSlot,
+    'uncles-aunties': {
+      src: '/secret-santa/recipient-uncles-aunties.webp',
+      alt: 'An aunt opening a ribboned Snack Quest box as her niece and nephew lean in, laughing',
+      position: '50% 35%',
+    } as CampaignImageSlot,
+    'anime-kdrama-fans': {
+      src: '/secret-santa/recipient-anime-kdrama-fans.webp',
+      alt: 'Two friends in hoodies laughing over instant noodles and Pocky from a Snack Quest box during a late-night show marathon',
+    } as CampaignImageSlot,
+    siblings: {
+      src: '/secret-santa/recipient-siblings.webp',
+      alt: 'Two brothers by the Christmas tree, one fanning his mouth after a spicy Korean snack while the other laughs',
+      position: '50% 40%',
+    } as CampaignImageSlot,
+    friends: {
+      src: '/secret-santa/recipient-friends.webp',
+      alt: 'Four friends around a coffee table as one opens a Snack Quest box of Asian snacks',
+      position: '48% 50%',
+    } as CampaignImageSlot,
+    /** For now the Discover photo again: swap in a couple when there is one. */
+    'special-someone': {
+      src: '/secret-santa/story-discover.webp',
+      alt: 'A young woman delighted by a pink packet of Japanese snacks from her Snack Quest box',
+      position: '55% 30%',
+    } as CampaignImageSlot,
+    children: {
+      src: '/secret-santa/recipient-children.webp',
+      alt: 'Three children on a rug discovering Asian snacks in an open Snack Quest box',
+    } as CampaignImageSlot,
   },
 } as const;

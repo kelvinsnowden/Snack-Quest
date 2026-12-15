@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Gift, Lock, Truck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
+  SECRET_SANTA_CHECKOUT_PATH,
   SECRET_SANTA_DEADLINE_LABEL,
   SECRET_SANTA_DEADLINE_MS,
   secretSantaDeliveryPromise,
@@ -20,7 +21,7 @@ import { santaPrimaryCta } from './decor';
  * `SecretSantaStatusProvider`.
  */
 
-export const CHECKOUT_PATH = '/secret-santa/checkout';
+const CHECKOUT_PATH = SECRET_SANTA_CHECKOUT_PATH;
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');

@@ -5,18 +5,19 @@ import {
   Baby,
   Compass,
   Gift,
-  Heart,
   HeartHandshake,
   PartyPopper,
   PenLine,
   Smile,
   Sparkles,
+  Tv,
   Users,
   Wallet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_ALLOCATION,
+  SECRET_SANTA_CHECKOUT_PATH as CHECKOUT_PATH,
   SECRET_SANTA_DEADLINE_LABEL,
   formatKsh,
 } from '@/lib/campaigns/secretSanta';
@@ -34,7 +35,6 @@ import {
   AllocationBar,
   AvailabilityCard,
   BoxCtaLink,
-  CHECKOUT_PATH,
   ClosedNotice,
   Countdown,
   DeliveryPromise,
@@ -330,7 +330,7 @@ export function GiftMessageSection({ open }: { open: boolean }) {
 
 const RECIPIENTS = [
   { key: 'uncles-aunties' as const, title: 'Uncles & aunties', line: 'Be the relative who brings the coolest gift.', icon: Users, tone: 'purple' as const },
-  { key: 'parents' as const, title: 'Parents', line: 'Give them something they never expected.', icon: Heart, tone: 'orange' as const },
+  { key: 'anime-kdrama-fans' as const, title: <>Anime &amp; <span className="whitespace-nowrap">K-drama</span> fans</>, line: 'Snacks straight out of their favourite shows.', icon: Tv, tone: 'orange' as const },
   { key: 'siblings' as const, title: 'Brothers & sisters', line: 'Because ordinary gifts are boring.', icon: Smile, tone: 'lime' as const },
   { key: 'friends' as const, title: 'Friends', line: 'Make Secret Santa unforgettable.', icon: PartyPopper, tone: 'night' as const },
   { key: 'special-someone' as const, title: 'Your special someone', line: 'Surprise them with something different.', icon: Sparkles, tone: 'orange' as const },
