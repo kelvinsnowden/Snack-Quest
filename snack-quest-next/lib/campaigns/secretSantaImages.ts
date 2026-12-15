@@ -69,7 +69,12 @@ export const SECRET_SANTA_IMAGES = {
 
   /** Box cards. A box's image uploaded in Admin → Products wins over these. */
   boxes: {
-    discovery: { src: '/hero-box.webp', alt: 'The Discovery Box: a kraft box filled with Asian snacks' } as CampaignImageSlot,
+    /** A real Discovery Box: a tall photo, framed on the Snack Quest sticker and the snacks. */
+    discovery: {
+      src: '/secret-santa/box-discovery.webp',
+      alt: 'An open Snack Quest Discovery Box packed with Asian snacks, with a "Thank you, Explorer!" card on top',
+      position: '50% 48%',
+    } as CampaignImageSlot,
     ultimate: {
       src: '/snack-box-hero.webp',
       alt: 'The Ultimate Box: a kraft box overflowing with Asian snacks and drinks',
