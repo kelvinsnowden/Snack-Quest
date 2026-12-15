@@ -20,7 +20,7 @@ import { PickupStationPicker, type SelectedStation } from '@/components/checkout
 import { useCheckoutQuote } from '@/components/checkout/useCheckoutQuote';
 import type { WebCheckoutResponse } from '@/types/webCheckout';
 import { useSecretSanta } from './SecretSantaStatusProvider';
-import { GiftCardPreview, GiftMessageField, useMessageDraft } from './GiftCard';
+import { GiftMessageField, useMessageDraft } from './GiftCard';
 import { santaPrimaryCta } from './decor';
 
 /**
@@ -372,8 +372,7 @@ export function SecretSantaCheckout({
         ) : null}
 
         {step === 1 ? (
-          <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_0.9fr]">
-            <div className="space-y-5">
+          <div className="mt-6 space-y-5">
               <Field id="recipient-name" label="Their name" error={showError(errors.recipientName)}>
                 <input
                   id="recipient-name"
@@ -408,8 +407,6 @@ export function SecretSantaCheckout({
                 />
               </Field>
               <GiftMessageField value={message} onChange={updateMessage} className="text-santa-night" />
-            </div>
-            <GiftCardPreview message={message} recipientName={recipientName} senderName={customerName} className="self-start lg:sticky lg:top-24" />
           </div>
         ) : null}
 
@@ -645,16 +642,17 @@ export function SecretSantaCheckout({
               </div>
             </div>
 
-            {message.trim() ? (
-              <GiftCardPreview message={message} recipientName={recipientName} senderName={customerName} />
-            ) : (
-              <p className="text-sm text-santa-charcoal/70">
-                No card message.{' '}
-                <button type="button" onClick={() => goTo(1)} className="font-bold text-santa-purple underline-offset-4 hover:underline">
-                  Add one
-                </button>
-              </p>
-            )}
+            <div className="rounded-2xl border-2 border-santa-kraft/25 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-santa-purple">Your note</p>
+              {message.trim() ? (
+                <p className="mt-1 whitespace-pre-line break-words text-santa-night">{message.trim()}</p>
+              ) : (
+                <p className="mt-1 text-sm text-santa-charcoal/70">No note</p>
+              )}
+              <button type="button" onClick={() => goTo(1)} className="mt-2 text-sm font-bold text-santa-purple underline-offset-4 hover:underline">
+                {message.trim() ? 'Edit' : 'Add one'}
+              </button>
+            </div>
 
             {submitError ? (
               <p role="alert" className="rounded-2xl bg-santa-orange/10 p-4 text-sm font-semibold text-santa-orange-strong">

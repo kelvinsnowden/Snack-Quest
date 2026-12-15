@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -6,8 +7,8 @@ import type { CampaignImageSlot } from '@/lib/campaigns/secretSantaImages';
 /**
  * The Secret Santa page's decorations and shared pieces (§ Christmas
  * pre-order campaign): string lights, baubles, ribbon, the campaign's
- * buttons and its photo frame. Drawn in SVG and CSS, so the festive look
- * costs no image downloads and stays sharp on every screen.
+ * buttons and its photo frame. All but the string lights are drawn in SVG
+ * and CSS, so they cost no image downloads and stay sharp on every screen.
  */
 
 /** The campaign's two button styles, as classes so a link and a button look the same. */
@@ -17,45 +18,96 @@ export const santaPrimaryCta =
 export const santaSecondaryCta =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 border-current px-7 py-3 text-base font-extrabold uppercase tracking-wide transition duration-200 ease-out hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-santa-lime/70 active:translate-y-0 [&_svg]:size-5';
 
-const BULB_COLOURS = ['bg-santa-orange', 'bg-santa-lime', 'bg-santa-glow', 'bg-santa-purple', 'bg-santa-cream'];
+/**
+ * The garland's bulbs, in the cut-out's own coordinates (percent of its
+ * width and height), measured from the photo. Each gets a glow that
+ * switches on and twinkles over it.
+ */
+const GARLAND_BULBS: ReadonlyArray<readonly [x: number, y: number]> = [
+  [5.3, 47.4],
+  [14.0, 58.7],
+  [22.8, 63.1],
+  [31.6, 54.5],
+  [40.2, 67.6],
+  [50.0, 73.4],
+  [59.4, 68.9],
+  [67.9, 54.8],
+  [77.1, 62.5],
+  [86.4, 62.2],
+  [95.1, 48.1],
+];
 
 /**
- * A string of Christmas lights across the top of a section. The wire swags
- * between pins and a bulb hangs at the bottom of each swag; on a phone
- * every other bulb is left out so the string does not crowd.
+ * Copies of the garland side by side, in screen order around the centre
+ * one (offset 0). Its wire ends at the same height on both sides, so the
+ * copies join into one string. Only as many show as the screen is wide.
  */
-export function StringLights({ count = 16, className }: { count?: number; className?: string }) {
-  const swag = Array.from({ length: count }, (_, i) => {
-    const start = (i / count) * 100;
-    const middle = ((i + 0.5) / count) * 100;
-    const end = ((i + 1) / count) * 100;
-    return `${i === 0 ? `M${start} 1` : ''} Q${middle} 13 ${end} 1`;
-  }).join(' ');
+const GARLAND_TILES = [
+  { offset: -2, className: 'hidden 2xl:block', compactClassName: 'hidden lg:block' },
+  { offset: -1, className: 'hidden sm:block', compactClassName: '' },
+  { offset: 0, className: '' },
+  { offset: 1, className: 'hidden sm:block', compactClassName: '' },
+  { offset: 2, className: 'hidden 2xl:block', compactClassName: 'hidden lg:block' },
+] as const;
 
+/**
+ * A string of Christmas lights across the top of a section: the campaign's
+ * garland photo, cut out of its background so it sits on any dark section.
+ *
+ * On load the bulbs switch on from the middle of the screen outwards, then
+ * each twinkles out of step with its neighbours. All CSS, no script; with
+ * reduced motion the lights are simply on.
+ */
+export function StringLights({ compact = false, className }: { compact?: boolean; className?: string }) {
   return (
-    <div aria-hidden="true" className={cn('pointer-events-none relative h-14 w-full', className)}>
-      <svg
-        className="absolute inset-x-0 top-0 h-8 w-full text-santa-charcoal/70"
-        viewBox="0 0 100 10"
-        preserveAspectRatio="none"
-      >
-        <path d={swag} fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {Array.from({ length: count }, (_, i) => (
-        <span
-          key={i}
-          className={cn('absolute top-[22px] -translate-x-1/2 flex-col items-center', i % 2 === 1 ? 'hidden sm:flex' : 'flex')}
-          style={{ left: `${((i + 0.5) / count) * 100}%` }}
+    <div
+      aria-hidden="true"
+      className={cn(
+        'pointer-events-none relative flex w-full justify-center overflow-hidden',
+        compact ? 'h-[clamp(4rem,18vw,6rem)]' : 'h-[clamp(5.25rem,23.2vw,8.5rem)]',
+        className,
+      )}
+    >
+      {GARLAND_TILES.map((tile) => (
+        <div
+          key={tile.offset}
+          className={cn(
+            'relative aspect-[1344/312] h-full shrink-0',
+            compact && 'compactClassName' in tile ? tile.compactClassName : tile.className,
+          )}
         >
-          <span className="h-1.5 w-2 rounded-sm bg-santa-charcoal/80" />
-          <span
-            className={cn(
-              'animate-santa-twinkle h-5 w-3.5 rounded-b-full rounded-t-[40%] shadow-santa-glow',
-              BULB_COLOURS[i % BULB_COLOURS.length],
-            )}
-            style={{ animationDelay: `${(i * 0.37) % 2.4}s` }}
+          {/* Two pre-encoded sizes: the image optimizer would re-encode the cut-out's transparency. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/secret-santa/string-lights-1200.webp"
+            srcSet="/secret-santa/string-lights-800.webp 800w, /secret-santa/string-lights-1200.webp 1200w"
+            sizes={compact ? '(min-width: 1024px) 420px, 80vw' : '(min-width: 640px) 590px, 100vw'}
+            width={1200}
+            height={279}
+            alt=""
+            decoding="async"
+            className="santa-garland size-full"
+            style={{ '--on': `${0.1 + Math.abs(tile.offset) * 0.9}s` } as CSSProperties}
           />
-        </span>
+          {GARLAND_BULBS.map(([x, y], index) => {
+            const fromCentre = Math.abs(tile.offset + x / 100 - 0.5);
+            return (
+              <span
+                key={index}
+                className="santa-bulb"
+                style={
+                  {
+                    left: `${x}%`,
+                    top: `${y}%`,
+                    '--on': `${(0.25 + fromCentre * 0.9).toFixed(2)}s`,
+                    '--twinkle': `${(2.4 + ((index * 5 + Math.abs(tile.offset) * 3) % 7) * 0.25).toFixed(2)}s`,
+                    '--twinkle-delay': `${(((index * 3 + tile.offset * 2 + 11) % 5) * 0.4).toFixed(2)}s`,
+                  } as CSSProperties
+                }
+              />
+            );
+          })}
+        </div>
       ))}
     </div>
   );
