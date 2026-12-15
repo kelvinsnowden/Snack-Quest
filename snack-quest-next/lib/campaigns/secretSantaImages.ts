@@ -80,7 +80,7 @@ export const SECRET_SANTA_IMAGES = {
   /** "Who deserves a little Asian snack adventure?" */
   recipients: {
     'uncles-aunties': null as CampaignImageSlot,
-    parents: null as CampaignImageSlot,
+    'anime-kdrama-fans': null as CampaignImageSlot,
     siblings: null as CampaignImageSlot,
     friends: null as CampaignImageSlot,
     'special-someone': null as CampaignImageSlot,
