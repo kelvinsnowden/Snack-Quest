@@ -642,3 +642,83 @@ body {
   animation: none !important;
   transition: none !important;
 }
+
+/*
+ * Snack Quest Secret Santa 2026 (§ Christmas pre-order campaign,
+ * components/marketing/secret-santa). The brand's five colours plus the
+ * two the campaign adds for Christmas: a night purple for the lit-up
+ * sections and a warm bulb glow. Fixed values rather than theme-aware
+ * ones, like the kiosk stage: the campaign is one designed surface.
+ */
+@theme {
+  --color-santa-night: #1b0a45;
+  --color-santa-night-raised: #2a1468;
+  --color-santa-purple: #6c3bff;
+  --color-santa-orange: #ff7a00;
+  --color-santa-orange-strong: #e86e00;
+  --color-santa-lime: #c8ff00;
+  --color-santa-cream: #fff8ee;
+  --color-santa-cream-deep: #f6ead6;
+  --color-santa-charcoal: #1f1f1f;
+  --color-santa-glow: #ffd88a;
+  --color-santa-kraft: #c89b6d;
+
+  --shadow-santa-glow: 0 0 24px 4px rgb(255 216 138 / 0.45);
+  --shadow-santa-card: 0 24px 64px -24px rgb(27 10 69 / 0.45);
+}
+
+/* Bulbs on the string lights twinkle out of step with each other. */
+@keyframes santa-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+.animate-santa-twinkle {
+  animation: santa-twinkle 2.4s ease-in-out infinite;
+}
+
+/* A countdown digit arriving: the number that changed slides in from above. */
+@keyframes santa-tick {
+  from {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-santa-tick {
+  animation: santa-tick 0.25s ease-out both;
+}
+
+/* The box floats gently in the hero. */
+@keyframes santa-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(1deg);
+  }
+}
+.animate-santa-float {
+  animation: santa-float 6s ease-in-out infinite;
+}
+
+/* The allocation bar's moving sheen: shows the bar is live, never what it measures. */
+@keyframes santa-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.animate-santa-sheen {
+  animation: santa-sheen 2.8s ease-in-out infinite;
+}

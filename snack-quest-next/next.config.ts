@@ -62,6 +62,8 @@ const nextConfig: NextConfig = {
   // absent from it by design (route groups never appear in a URL).
   outputFileTracingIncludes: {
     '/opengraph-image': ['./public/logo.png'],
+    // The Secret Santa share image (§ Christmas pre-order campaign) reads its box photo and display font the same way.
+    '/secret-santa/opengraph-image': ['./public/logo.png', './public/secret-santa/og-box.png', './assets/fonts/BagelFatOne-OG-subset.ttf'],
   },
   images: {
     // Every uploaded image (snack/box photos, storage browser) lives in

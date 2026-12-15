@@ -51,6 +51,7 @@ export async function POST(request: Request): Promise<Response> {
     landmark,
     contactPhone,
     gift,
+    deliveryDate,
     discountCode,
     referralCode,
     guaranteedSnackIds,
@@ -183,6 +184,8 @@ export async function POST(request: Request): Promise<Response> {
       // `parseGiftDetails`'s job, in the service, so the WhatsApp and
       // web paths cannot disagree about what a valid gift is.
       gift: isGiftInput(gift) ? gift : undefined,
+      // Checked against the offer's allowed days in the service.
+      deliveryDate: typeof deliveryDate === 'string' ? deliveryDate : undefined,
       // Whether it is usable is decided in the service, against the
       // live redemption count, so the answer cannot go stale between
       // here and the freeze.

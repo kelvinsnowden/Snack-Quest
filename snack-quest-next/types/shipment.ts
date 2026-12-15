@@ -47,6 +47,8 @@ export interface Shipment {
   recipientPhone: string;
   county: string;
   addressText: string | null;
+  /** YYYY-MM-DD: the day the buyer chose, copied from the order's delivery. Absent when they could not choose one (§ Christmas pre-order campaign). */
+  scheduledDate?: string | null;
   /** Every courier tracking update received, oldest first — the real audit trail behind `status`. */
   trackingEvents: ShipmentTrackingEvent[];
   /** Set the moment `status` first becomes `delivered` — the real timestamp delivery-performance analytics (§ Admin: Analytics) is computed from, distinct from `updatedAt` which changes on every field write. */

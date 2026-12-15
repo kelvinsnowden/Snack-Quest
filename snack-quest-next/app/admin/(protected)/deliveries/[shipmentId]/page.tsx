@@ -10,6 +10,7 @@ import { ShipmentStatusBadge } from '@/components/admin/ShipmentStatusBadge';
 import { ShipmentStatusActions } from '@/components/admin/ShipmentStatusActions';
 import { CompleteManualBookingDialog } from '@/components/admin/CompleteManualBookingDialog';
 import { formatDateTime } from '@/lib/orders/format';
+import { formatScheduledDate } from '@/lib/delivery/format';
 
 export const metadata: Metadata = { title: 'Shipment detail' };
 
@@ -71,6 +72,9 @@ export default async function AdminShipmentDetailPage({
             <DetailRow label="Provider" value={<span className="capitalize">{shipment.provider}</span>} />
             <DetailRow label="Method" value={<span className="capitalize">{shipment.method}</span>} />
             <DetailRow label="Address" value={shipment.addressText ?? '—'} />
+            {shipment.scheduledDate ? (
+              <DetailRow label="Deliver on" value={<span className="font-semibold">{formatScheduledDate(shipment.scheduledDate)}</span>} />
+            ) : null}
             <DetailRow label="Courier reference" value={<span className="text-xs tabular-nums">{shipment.courierShipmentRef ?? '—'}</span>} />
             <DetailRow
               label="Tracking URL"

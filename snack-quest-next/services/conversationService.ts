@@ -54,6 +54,13 @@ import { deliveryZoneRuleRepository } from '@/repositories/deliveryZoneRuleRepos
 import { snackItemRepository } from '@/repositories/snackItemRepository';
 import { offersGuaranteedPicks, validateGuaranteedPicks } from '@/lib/packages/guaranteedPicks';
 import { isOfferExpired } from '@/lib/packages/offerExpiry';
+import {
+  SECRET_SANTA_DELIVERY_DAYS,
+  isSecretSantaPackage,
+  secretSantaDeliveryDaysOpen,
+  type SecretSantaDeliveryDate,
+} from '@/lib/campaigns/secretSanta';
+import { secretSantaRefusalMessage, secretSantaService } from './secretSantaService';
 import { RESCUE_OFFER_EVENTS } from '@/lib/analytics/rescueOfferEvents';
 import { CREATOR_PACKAGE_DISCOUNT_KES } from '@/lib/creators/creatorCheckoutDiscount';
 import { isSelfReferral } from '@/lib/creators/selfReferralGuard';
@@ -418,6 +425,8 @@ export interface WebCheckoutInput {
   contactPhone?: string;
   /** Raw, unvalidated — `parseGiftDetails` normalizes and rejects (§ send a box as a gift). */
   gift?: { recipientName?: string; recipientPhone?: string; message?: string };
+  /** YYYY-MM-DD. Required for a Secret Santa box, which is delivered on a day the buyer picks; ignored otherwise. */
+  deliveryDate?: string;
   /** A business-issued discount code as the customer typed it (§ discount codes). Distinct from `referralCode`, which names a creator and pays commission. */
   discountCode?: string;
   referralCode?: string;
@@ -831,6 +840,47 @@ class ConversationService {
      */
     const box = boxes.get(requested[0].packageId)!;
 
+    /*
+     * Secret Santa boxes (§ Christmas pre-order campaign).
+     *
+     * One paid order is one of the campaign's 50 places, so an order is
+     * one box: a second box would be a second place charged as one. The
+     * price is the box's own, so no code or automatic discount applies,
+     * and the box is paid for when ordered, never on delivery, because
+     * an unpaid order must not hold one of the 50.
+     */
+    const isCampaignCheckout = requested.some((item) => isSecretSantaPackage(item.packageId));
+    let campaignDeliveryDate: SecretSantaDeliveryDate | null = null;
+    if (isCampaignCheckout) {
+      if (requested.length > 1 || requested[0].quantity !== 1) {
+        throw new WebCheckoutValidationError(
+          'A Secret Santa order is one box. To surprise someone else too, place a second order.',
+        );
+      }
+      if (input.discountCode?.trim()) {
+        throw new WebCheckoutValidationError('Discount codes can\'t be used on Secret Santa boxes.');
+      }
+      if (input.collectOnDelivery) {
+        throw new WebCheckoutValidationError('Secret Santa boxes are paid for when they are ordered.');
+      }
+      // Only days that have not begun yet: an order on the morning of
+      // 21 December can have the 22nd, never the 21st. Once none is
+      // left the campaign is closed, and the allocation check below
+      // says so in its own words.
+      const openDays = secretSantaDeliveryDaysOpen(Date.now());
+      const choice = openDays.find((day) => day.date === input.deliveryDate);
+      if (!choice && openDays.length > 0) {
+        const options = openDays.map((day) => day.label).join(' or ');
+        const passed = SECRET_SANTA_DELIVERY_DAYS.find((day) => day.date === input.deliveryDate);
+        throw new WebCheckoutValidationError(
+          passed
+            ? `${passed.label} is no longer available for new orders. Choose ${options}.`
+            : `Choose a delivery day: ${options}.`,
+        );
+      }
+      campaignDeliveryDate = choice?.date ?? null;
+    }
+
     // A customer mid-way through a WhatsApp conversation that a human
     // agent has taken over must not have an STK push fired at them
     // from a second channel — same guard `startFromCatalogSelection`
@@ -937,7 +987,25 @@ class ConversationService {
       claimedDiscount = effectFor(claim.discount, 0);
     }
 
-    const { delivery, stateBlob } = await this.buildWebDeliveryDetails(businessId, county, input);
+    const built = await this.buildWebDeliveryDetails(businessId, county, input);
+    const { stateBlob } = built;
+    // The day the buyer picked travels with the address, onto the
+    // snapshot and the order, where the team booking the courier reads it.
+    const delivery = campaignDeliveryDate ? { ...built.delivery, scheduledDate: campaignDeliveryDate } : built.delivery;
+
+    /*
+     * A place in the campaign's allocation, taken before the M-Pesa
+     * prompt and after everything that could still refuse the order, so
+     * a checkout that was going to fail anyway never holds one. Refused
+     * with a message the buyer can act on when the campaign is closed,
+     * fully claimed, or its last places are held by people paying now.
+     */
+    if (isCampaignCheckout) {
+      const hold = await secretSantaService.holdPlace(phoneNumber);
+      if (!hold.held) {
+        throw new WebCheckoutConflictError(secretSantaRefusalMessage(hold.reason));
+      }
+    }
 
     const conversationId =
       existing?.id ??
@@ -1100,7 +1168,9 @@ class ConversationService {
           customerEmail,
           county,
           referralCode: input.referralCode,
-          isRescueOffer: box.isRescueOffer,
+          // A campaign box sells at its own price: the automatic referral
+          // and creator discounts are suppressed exactly as on the rescue offer.
+          isRescueOffer: box.isRescueOffer || Boolean(box.campaignId),
           isCreatorCheckout: input.isCreatorCheckout,
           creatorUid: input.creatorUid,
           guaranteedPicks: pickResult.picks,
@@ -1376,6 +1446,10 @@ class ConversationService {
       // retry re-prices nothing.
       stkPushSent = false;
       await conversationRepository.update(conversationId, { status: 'active' });
+      // The prompt never went out, so the place it was holding goes back.
+      if (isCampaignCheckout) {
+        await secretSantaService.releasePlace(phoneNumber).catch(() => undefined);
+      }
     }
 
     if (input.initiatedBy) {
@@ -1772,7 +1846,7 @@ class ConversationService {
      * price they cannot pay.
      */
     const rawDiscountKes =
-      (box.isRescueOffer ? 0 : (referral?.discountKes ?? 0) + creatorDiscountKes) +
+      (box.isRescueOffer || box.campaignId ? 0 : (referral?.discountKes ?? 0) + creatorDiscountKes) +
       (previewDiscount?.discountKes ?? 0);
 
     if (input.phone) {
@@ -3000,6 +3074,31 @@ class ConversationService {
       await publishEvent(businessId, 'DiscountCodeReleaseFailed', 'conversation', result.conversationId, {
         reason: error instanceof Error ? error.message : 'unknown error',
       });
+    }
+
+    /*
+     * A Secret Santa place goes back the moment its payment fails or is
+     * cancelled, so the next buyer can have it (§ Christmas pre-order
+     * campaign). Not for a stale failure: that is recovery settling an
+     * old attempt. Best-effort, like the discount release above: an
+     * unreleased hold lapses on its own.
+     */
+    // Only the conversation's current checkout holds the place. A late
+    // failure for an attempt the customer has already replaced with a
+    // new one must not give away the place the new one is holding.
+    const staleFailure = result.status === 'failed' && result.stale === true;
+    const currentCheckout = conversation.conversationCheckoutSnapshotId === result.snapshotId;
+    if (!staleFailure && currentCheckout) {
+      try {
+        const failedSnapshot = await conversationCheckoutSnapshotRepository.findById(result.snapshotId);
+        if (failedSnapshot && isSecretSantaPackage(failedSnapshot.packageId)) {
+          await secretSantaService.releasePlace(failedSnapshot.phoneNumber);
+        }
+      } catch (error) {
+        await publishEvent(businessId, 'CampaignPlaceReleaseFailed', 'conversation', result.conversationId, {
+          reason: error instanceof Error ? error.message : 'unknown error',
+        });
+      }
     }
 
     // Released above regardless, so the customer can order again. The

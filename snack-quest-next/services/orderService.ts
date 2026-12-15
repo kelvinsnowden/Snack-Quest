@@ -8,6 +8,16 @@ import {
   orderRepository,
 } from '@/repositories/orderRepository';
 import { OutOfStockError, reserveStockForLinesInTransaction } from '@/repositories/packageRepository';
+import {
+  readCampaignForPaidInTransaction,
+  recordPaidInTransaction,
+  type PendingCampaignRead,
+} from '@/repositories/seasonalCampaignRepository';
+import {
+  SECRET_SANTA_ALLOCATION,
+  SECRET_SANTA_CAMPAIGN_ID,
+  isSecretSantaPackage,
+} from '@/lib/campaigns/secretSanta';
 import { orderLines } from '@/types/checkoutLine';
 import { publishEvent } from '@/lib/events/eventBus';
 import { notificationService } from '@/services/notificationService';
@@ -98,7 +108,17 @@ class OrderService {
      */
     const lines = orderLines(snapshot);
 
-    const { orderId, orderNumber } = await adminFirestore.runTransaction(async (tx) => {
+    /*
+     * A paid Secret Santa order takes one of the campaign's 50 places
+     * (§ Christmas pre-order campaign), counted in this same transaction
+     * so the count and the orders can never disagree. Not an order taken
+     * before its money (pay on delivery): pending payments never count.
+     */
+    const campaignLine = input.dueOnDelivery
+      ? undefined
+      : lines.find((line) => isSecretSantaPackage(line.packageId));
+
+    const { orderId, orderNumber, campaignOutcome } = await adminFirestore.runTransaction(async (tx) => {
       // Read before any write anywhere in this transaction — Firestore
       // requires it. Reading the counter here, ahead of
       // `reserveStockInTransaction`'s own read+write, is what makes it
@@ -108,6 +128,9 @@ class OrderService {
       const counterRef = orderNumberCounterRef(snapshot.businessId);
       const counterSnap = await tx.get(counterRef);
       const orderNumber = ((counterSnap.data()?.value as number | undefined) ?? 0) + 1;
+      const campaignRead: PendingCampaignRead | null = campaignLine
+        ? await readCampaignForPaidInTransaction(tx, SECRET_SANTA_CAMPAIGN_ID)
+        : null;
 
       /*
        * Stock check/decrement, once per box on the order (§ more than
@@ -217,8 +240,43 @@ class OrderService {
         })),
       );
 
-      return { orderId, orderNumber };
+      const campaignOutcome =
+        campaignRead && campaignLine
+          ? recordPaidInTransaction(
+              tx,
+              campaignRead,
+              {
+                snapshotId,
+                orderId,
+                packageId: campaignLine.packageId,
+                holderKey: snapshot.phoneNumber,
+              },
+              { allocation: SECRET_SANTA_ALLOCATION },
+            )
+          : null;
+
+      return { orderId, orderNumber, campaignOutcome };
     });
+
+    if (campaignOutcome?.counted) {
+      await publishEvent(snapshot.businessId, 'SecretSantaOrderClaimed', 'order', orderId, {
+        campaignId: SECRET_SANTA_CAMPAIGN_ID,
+        claimed: campaignOutcome.paidCount,
+        // True only when this payment arrived after its place had lapsed
+        // and been taken: the money is real, so the order stands, and
+        // someone has to choose between honouring and refunding it.
+        oversold: campaignOutcome.oversold,
+      });
+      if (campaignOutcome.oversold) {
+        await notificationService
+          .notifyAdmin(
+            snapshot.businessId,
+            `Secret Santa: order ${formatOrderNumber(orderNumber)} was paid after all ${SECRET_SANTA_ALLOCATION} places were claimed ` +
+              `(its M-Pesa payment arrived after its place had lapsed). Decide whether to honour or refund it.`,
+          )
+          .catch(() => undefined);
+      }
+    }
 
     await publishEvent(snapshot.businessId, 'OrderCreated', 'order', orderId, {
       conversationId: snapshot.conversationId,

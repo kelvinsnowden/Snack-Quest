@@ -73,6 +73,7 @@ class DeliveryService {
           recipientPhone: recipient.phoneNumber,
           county: delivery.county,
           addressText,
+          ...(delivery.scheduledDate ? { scheduledDate: delivery.scheduledDate } : {}),
         },
         'pending_manual_booking',
       );
@@ -95,6 +96,7 @@ class DeliveryService {
         recipientPhone: recipient.phoneNumber,
         county: delivery.county,
         addressText,
+        ...(delivery.scheduledDate ? { scheduledDate: delivery.scheduledDate } : {}),
       },
       'pending',
     );
