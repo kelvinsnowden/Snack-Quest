@@ -153,8 +153,8 @@ const GIFT_IDEAS = [
 
 /**
  * Real Snack Quest customers with their boxes: proof that the box is real
- * and that opening one is a moment. No quotes or names are put in their
- * mouths; the photos say it.
+ * and that opening one is a moment, set against the real limit of 50. No
+ * quotes or names are put in their mouths; the photos say it.
  */
 export function CustomerWall() {
   return (
@@ -165,13 +165,15 @@ export function CustomerWall() {
       <SnowSpeckle className="-z-10" />
       <div className="mx-auto max-w-6xl">
         <div className="max-w-3xl">
-          <Eyebrow className="bg-white/10 text-santa-lime ring-1 ring-santa-lime/30">Real Snack Quest customers</Eyebrow>
+          <Eyebrow className="bg-white/10 text-santa-lime ring-1 ring-santa-lime/30">Snack Quest customers</Eyebrow>
           <h2 id="customers-title" className={displayTitle('mt-4 text-[2.1rem] sm:text-[3rem]')}>
-            Real boxes. <span className="text-santa-lime">Real reactions.</span>
+            Only <span className="text-santa-lime">50 people</span> get to see this face on Christmas.
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-santa-cream/85">
-            Our customers opening their Snack Quest boxes. This Christmas, it&apos;s your turn to surprise someone.
+            Every photo here is a real customer with their box. We&apos;re packing {SECRET_SANTA_ALLOCATION} for
+            Christmas. Once {SECRET_SANTA_ALLOCATION} are paid for, Secret Santa closes.
           </p>
+          <p className="mt-3 text-lg font-bold text-santa-cream">Wait, and you&apos;re back to socks and gift cards.</p>
         </div>
 
         <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -191,7 +193,7 @@ export function CustomerWall() {
         </ul>
 
         <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <p className="shrink-0 text-sm font-extrabold uppercase tracking-[0.18em] text-santa-glow">Perfect for</p>
+          <p className="shrink-0 text-sm font-extrabold uppercase tracking-[0.18em] text-santa-glow">Who&apos;s getting yours?</p>
           <ul className="flex flex-wrap gap-2">
             {GIFT_IDEAS.map((idea) => (
               <li key={idea} className="rounded-full bg-white/10 px-4 py-2 text-sm font-bold text-santa-cream ring-1 ring-white/15">

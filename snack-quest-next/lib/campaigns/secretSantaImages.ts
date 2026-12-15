@@ -47,7 +47,7 @@ export const SECRET_SANTA_HERO_PHOTO: HeroPhoto = {
   mobile: { src: '/secret-santa/hero-mobile.webp', width: 1024, height: 1536, clearTop: 0.3 },
 };
 
-/** One photograph on the "Real boxes. Real reactions." wall. */
+/** One photograph on the wall of real customers. */
 export interface CustomerPhoto extends CampaignImage {
   /** `wide` spans two columns: a landscape photo. Every other photo is cropped 4:5. */
   shape: 'portrait' | 'wide';
