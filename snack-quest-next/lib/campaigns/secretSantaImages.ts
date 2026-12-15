@@ -50,9 +50,21 @@ export const SECRET_SANTA_HERO_PHOTO: HeroPhoto = {
 export const SECRET_SANTA_IMAGES = {
   /** The three highlights under "This Christmas, give something unexpected". */
   story: {
-    discover: null as CampaignImageSlot,
-    surprise: null as CampaignImageSlot,
-    share: null as CampaignImageSlot,
+    discover: {
+      src: '/secret-santa/story-discover.webp',
+      alt: 'A young woman studying a pink packet of Japanese snacks from her open Snack Quest box beside a Christmas tree',
+      position: '50% 30%',
+    } as CampaignImageSlot,
+    surprise: {
+      src: '/secret-santa/story-surprise.webp',
+      alt: 'A girl grinning as she opens a Snack Quest box of Asian snacks from her older brother',
+      position: '50% 35%',
+    } as CampaignImageSlot,
+    share: {
+      src: '/secret-santa/story-share.webp',
+      alt: 'Three generations of a family sharing Asian snacks from a Snack Quest box around a coffee table at Christmas',
+      position: '50% 45%',
+    } as CampaignImageSlot,
   },
 
   /** Box cards. A box's image uploaded in Admin → Products wins over these. */
