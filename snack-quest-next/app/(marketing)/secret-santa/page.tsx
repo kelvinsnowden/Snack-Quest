@@ -4,17 +4,7 @@ import { buildPageMetadata } from '@/lib/seo/pageMetadata';
 import { secretSantaService } from '@/services/secretSantaService';
 import { SecretSantaStatusProvider } from '@/components/marketing/secret-santa/SecretSantaStatusProvider';
 import { StickyPreorderBar } from '@/components/marketing/secret-santa/live';
-import {
-  AllocationSection,
-  BoxShowcase,
-  CountdownSection,
-  FinalCall,
-  GiftMessageSection,
-  GiftingStory,
-  Hero,
-  HowItWorks,
-  RecipientGrid,
-} from '@/components/marketing/secret-santa/sections';
+import { BoxShowcase, CustomerWall, FinalCall, Hero } from '@/components/marketing/secret-santa/sections';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Secret Santa 2026: the gift they won’t see coming',
@@ -41,13 +31,8 @@ export default async function SecretSantaPage() {
     <SecretSantaStatusProvider initial={status}>
       <div className="bg-santa-cream text-santa-charcoal">
         <Hero />
-        <GiftingStory />
+        <CustomerWall />
         <BoxShowcase boxes={boxes} />
-        <GiftMessageSection open={status.state === 'open'} />
-        <RecipientGrid />
-        <HowItWorks />
-        <AllocationSection />
-        <CountdownSection />
         <FinalCall />
         <StickyPreorderBar />
       </div>

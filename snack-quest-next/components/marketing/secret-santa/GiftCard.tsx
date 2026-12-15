@@ -1,21 +1,18 @@
 'use client';
 
 import { useCallback, useId, useSyncExternalStore } from 'react';
-import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SECRET_SANTA_MESSAGE_MAX_LENGTH } from '@/lib/campaigns/secretSanta';
 import { Bauble } from './decor';
 
 /**
  * The Christmas card that goes in the box (§ Christmas pre-order campaign):
- * the preview a buyer watches fill in as they type, on the landing page
- * and again in the checkout.
+ * the preview a buyer watches fill in as they type in the checkout.
  *
- * The note is carried from the landing page into the checkout in this tab's
- * session storage, so a buyer who writes it first does not have to write it
- * twice. Wrapped in try/catch everywhere: a private window or blocked
- * storage only means the checkout starts with an empty note.
+ * The note is kept in this tab's session storage, so a buyer who reloads
+ * or steps back does not have to write it twice. Wrapped in try/catch
+ * everywhere: a private window or blocked storage only means the checkout
+ * starts with an empty note.
  */
 
 export const GIFT_MESSAGE_PLACEHOLDER = 'Write a little something for someone special...';
@@ -39,8 +36,8 @@ function readDraft(): string {
 }
 
 /**
- * The note as shared state: the landing page's composer and the checkout
- * read and write the same draft, which survives moving between them.
+ * The note as shared state: every field and preview in the checkout reads
+ * and writes the same draft, which survives a reload.
  */
 export function useMessageDraft(): [string, (next: string) => void] {
   const value = useSyncExternalStore(subscribe, readDraft, () => '');
@@ -145,29 +142,6 @@ export function GiftMessageField({
       >
         {value.length}/{SECRET_SANTA_MESSAGE_MAX_LENGTH}
       </p>
-    </div>
-  );
-}
-
-/** The landing page's "Make it extra special" composer. */
-export function GiftMessageComposer({ checkoutHref, open }: { checkoutHref: string; open: boolean }) {
-  const [message, update] = useMessageDraft();
-
-  return (
-    <div className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
-      <div className="order-2 lg:order-1">
-        <GiftMessageField value={message} onChange={update} />
-        {open ? (
-          <Link
-            href={checkoutHref}
-            className="mt-4 inline-flex items-center gap-2 text-base font-extrabold text-santa-purple underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-santa-purple/30"
-          >
-            {message.trim() ? 'Send it with a box' : 'Choose their box'}
-            <ArrowRight aria-hidden="true" className="size-5" />
-          </Link>
-        ) : null}
-      </div>
-      <GiftCardPreview message={message} className="order-1 rotate-[-1.5deg] lg:order-2" />
     </div>
   );
 }

@@ -99,7 +99,7 @@ export default async function Image() {
               <div style={{ display: 'flex', color: '#ff7a00' }}>GIFT</div>
               <div style={{ display: 'flex' }}>THEY</div>
             </div>
-            <div style={{ display: 'flex' }}>WON'T SEE</div>
+            <div style={{ display: 'flex' }}>{"WON'T SEE"}</div>
             <div style={{ display: 'flex', color: '#c8ff00' }}>COMING.</div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 22, fontSize: 26, fontWeight: 700, lineHeight: 1.25, color: '#ffd88a' }}>

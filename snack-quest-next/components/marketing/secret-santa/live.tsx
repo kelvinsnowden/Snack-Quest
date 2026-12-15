@@ -222,6 +222,12 @@ export function DeliveryPromise({ className, withIcon = false }: { className?: s
   );
 }
 
+/** Content that only holds while orders are open, such as how many are left. */
+export function WhileOpen({ children }: { children: React.ReactNode }) {
+  const { state } = useSecretSanta();
+  return state === 'open' ? children : null;
+}
+
 /** The closing message, said once the campaign stops taking orders. */
 export function ClosedNotice({ className }: { className?: string }) {
   const { state, allocation } = useSecretSanta();

@@ -1,24 +1,10 @@
 import type { CSSProperties } from 'react';
 import Image, { getImageProps } from 'next/image';
-import {
-  ArrowDown,
-  Baby,
-  Compass,
-  Gift,
-  HeartHandshake,
-  PartyPopper,
-  PenLine,
-  Smile,
-  Sparkles,
-  Tv,
-  Users,
-  Wallet,
-} from 'lucide-react';
+import { ArrowDown, Gift, PenLine, Smartphone, Smile } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   SECRET_SANTA_ALLOCATION,
   SECRET_SANTA_CHECKOUT_PATH as CHECKOUT_PATH,
-  SECRET_SANTA_DEADLINE_LABEL,
   formatKsh,
 } from '@/lib/campaigns/secretSanta';
 import { SECRET_SANTA_HERO_PHOTO, SECRET_SANTA_IMAGES } from '@/lib/campaigns/secretSantaImages';
@@ -32,22 +18,21 @@ import {
   santaSecondaryCta,
 } from './decor';
 import {
-  AllocationBar,
   AvailabilityCard,
   BoxCtaLink,
   ClosedNotice,
   Countdown,
   DeliveryPromise,
   PreorderLink,
+  WhileOpen,
 } from './live';
 import { LiveFigure } from './LiveFigure';
-import { GiftMessageComposer } from './GiftCard';
 
 /**
  * The sections of the Secret Santa landing page (§ Christmas pre-order
- * campaign), in the order the page tells the story: the surprise, why it
- * is different, the two boxes, the note, who it is for, how it works, how
- * many are left and how long, and the last call.
+ * campaign), kept to what moves a visitor to order: the offer with its
+ * real limits, real customers with their boxes, the two boxes and how
+ * ordering works, and the last call.
  */
 
 /**
@@ -157,74 +142,74 @@ export function Hero() {
   );
 }
 
-const STORY_HIGHLIGHTS = [
-  {
-    key: 'discover' as const,
-    title: 'Discover',
-    copy: 'Explore exciting Asian snacks.',
-    icon: Compass,
-    tone: 'purple' as const,
-  },
-  {
-    key: 'surprise' as const,
-    title: 'Surprise',
-    copy: 'Give someone an unexpected Christmas experience.',
-    icon: Sparkles,
-    tone: 'orange' as const,
-  },
-  {
-    key: 'share' as const,
-    title: 'Share',
-    copy: 'Make new memories over something delicious.',
-    icon: HeartHandshake,
-    tone: 'lime' as const,
-  },
+const GIFT_IDEAS = [
+  'Friends',
+  'Brothers & sisters',
+  'Your special someone',
+  'Anime & K-drama fans',
+  'Uncles & aunties',
+  'Children',
 ];
 
-export function GiftingStory() {
+/**
+ * Real Snack Quest customers with their boxes: proof that the box is real
+ * and that opening one is a moment. No quotes or names are put in their
+ * mouths; the photos say it.
+ */
+export function CustomerWall() {
   return (
-    <section aria-labelledby="story-title" className="bg-santa-cream px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+    <section
+      aria-labelledby="customers-title"
+      className="relative isolate overflow-hidden bg-santa-night px-4 py-16 text-santa-cream sm:px-6 sm:py-24 lg:px-8"
+    >
+      <SnowSpeckle className="-z-10" />
       <div className="mx-auto max-w-6xl">
         <div className="max-w-3xl">
-          <Eyebrow className="bg-santa-purple/10 text-santa-purple">Not the usual gift</Eyebrow>
-          <h2 id="story-title" className={displayTitle('mt-4 text-[2.1rem] text-santa-night sm:text-[3rem]')}>
-            This Christmas, give something <span className="text-santa-orange">unexpected.</span>
+          <Eyebrow className="bg-white/10 text-santa-lime ring-1 ring-santa-lime/30">Real Snack Quest customers</Eyebrow>
+          <h2 id="customers-title" className={displayTitle('mt-4 text-[2.1rem] sm:text-[3rem]')}>
+            Real boxes. <span className="text-santa-lime">Real reactions.</span>
           </h2>
-          <div className="mt-5 space-y-3 text-lg leading-relaxed text-santa-charcoal/80">
-            <p>
-              We&apos;ve all received the usual Christmas gifts. This year, give someone something different.
-            </p>
-            <p>
-              Imagine opening a box and discovering exciting snacks from Asia. Interesting flavours, colourful
-              packaging and treats you&apos;ve probably never tried before.
-            </p>
-            <p className="font-bold text-santa-night">
-              It&apos;s more than a box of snacks. It&apos;s a little adventure waiting to be unwrapped.
-            </p>
-          </div>
+          <p className="mt-4 text-lg leading-relaxed text-santa-cream/85">
+            Our customers opening their Snack Quest boxes. This Christmas, it&apos;s your turn to surprise someone.
+          </p>
         </div>
 
-        <ul className="mt-10 grid gap-4 sm:grid-cols-3 sm:gap-6">
-          {STORY_HIGHLIGHTS.map((item) => (
-            <li key={item.key} className="group overflow-hidden rounded-[1.75rem] bg-white shadow-santa-card">
-              <SantaPhoto
-                slot={SECRET_SANTA_IMAGES.story[item.key]}
-                fallbackIcon={item.icon}
-                fallbackTone={item.tone}
-                sizes="(min-width: 640px) 33vw, 100vw"
-                className="aspect-[2/1] w-full transition-transform duration-200 ease-out group-hover:scale-[1.02] sm:aspect-[4/3]"
-              />
-              <div className="p-5">
-                <h3 className={displayTitle('text-2xl text-santa-night')}>{item.title}</h3>
-                <p className="mt-1 text-base text-santa-charcoal/75">{item.copy}</p>
-              </div>
-            </li>
-          ))}
+        <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          {SECRET_SANTA_IMAGES.customers.map((photo) => {
+            const wide = photo.shape === 'wide';
+            return (
+              <li key={photo.src} className={cn('overflow-hidden rounded-[1.5rem] ring-1 ring-white/10', wide && 'col-span-2')}>
+                <SantaPhoto
+                  slot={photo}
+                  fallbackIcon={Smile}
+                  sizes={wide ? '(min-width: 1024px) 576px, 100vw' : '(min-width: 1024px) 288px, 50vw'}
+                  className={wide ? 'aspect-[2/1] w-full lg:aspect-auto lg:h-full' : 'aspect-[4/5] w-full'}
+                />
+              </li>
+            );
+          })}
         </ul>
+
+        <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <p className="shrink-0 text-sm font-extrabold uppercase tracking-[0.18em] text-santa-glow">Perfect for</p>
+          <ul className="flex flex-wrap gap-2">
+            {GIFT_IDEAS.map((idea) => (
+              <li key={idea} className="rounded-full bg-white/10 px-4 py-2 text-sm font-bold text-santa-cream ring-1 ring-white/15">
+                {idea}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
 }
+
+const STEPS = [
+  { title: 'Pick their box', copy: 'Discovery or Ultimate', icon: Gift },
+  { title: 'Add their details', copy: 'And a note, if you like', icon: PenLine },
+  { title: 'Pay with M-Pesa', copy: 'A prompt comes to your phone', icon: Smartphone },
+];
 
 function BoxCard({ box }: { box: SecretSantaBox }) {
   const featured = box.definition.featured;
@@ -300,157 +285,25 @@ export function BoxShowcase({ boxes }: { boxes: SecretSantaBox[] }) {
             <BoxCard key={box.definition.key} box={box} />
           ))}
         </div>
-      </div>
-    </section>
-  );
-}
 
-export function GiftMessageSection({ open }: { open: boolean }) {
-  return (
-    <section aria-labelledby="message-title" className="bg-santa-cream px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <div className="max-w-2xl">
-          <Eyebrow className="bg-santa-lime/40 text-santa-night">
-            <PenLine aria-hidden="true" className="size-4" /> Personal note
-          </Eyebrow>
-          <h2 id="message-title" className={displayTitle('mt-4 text-[2.1rem] text-santa-night sm:text-[3rem]')}>
-            Make it extra special.
-          </h2>
-          <p className="mt-3 text-lg text-santa-charcoal/80">
-            A little message from you can make their Christmas even more memorable.
-          </p>
-        </div>
-        <div className="mt-10">
-          <GiftMessageComposer checkoutHref={CHECKOUT_PATH} open={open} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const RECIPIENTS = [
-  { key: 'uncles-aunties' as const, title: 'Uncles & aunties', line: 'Be the relative who brings the coolest gift.', icon: Users, tone: 'purple' as const },
-  { key: 'anime-kdrama-fans' as const, title: <>Anime &amp; <span className="whitespace-nowrap">K-drama</span> fans</>, line: 'Snacks straight out of their favourite shows.', icon: Tv, tone: 'orange' as const },
-  { key: 'siblings' as const, title: 'Brothers & sisters', line: 'Because ordinary gifts are boring.', icon: Smile, tone: 'lime' as const },
-  { key: 'friends' as const, title: 'Friends', line: 'Make Secret Santa unforgettable.', icon: PartyPopper, tone: 'night' as const },
-  { key: 'special-someone' as const, title: 'Your special someone', line: 'Surprise them with something different.', icon: Sparkles, tone: 'orange' as const },
-  { key: 'children' as const, title: 'Children', line: 'Introduce them to a whole new world of flavours.', icon: Baby, tone: 'purple' as const },
-];
-
-export function RecipientGrid() {
-  return (
-    <section aria-labelledby="recipients-title" className="relative isolate overflow-hidden bg-santa-night px-4 py-16 text-santa-cream sm:px-6 sm:py-24 lg:px-8">
-      <SnowSpeckle className="-z-10" />
-      <div className="mx-auto max-w-6xl">
-        <h2 id="recipients-title" className={displayTitle('max-w-3xl text-[2.1rem] sm:text-[3rem]')}>
-          Who deserves a little <span className="text-santa-lime">Asian snack adventure?</span>
-        </h2>
-        <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-          {RECIPIENTS.map((recipient) => (
-            <li key={recipient.key} className="group relative overflow-hidden rounded-[1.5rem] ring-1 ring-white/10">
-              <SantaPhoto
-                slot={SECRET_SANTA_IMAGES.recipients[recipient.key]}
-                fallbackIcon={recipient.icon}
-                fallbackTone={recipient.tone}
-                iconClassName="top-[28%] size-1/4 sm:top-[32%]"
-                sizes="(min-width: 1024px) 33vw, 50vw"
-                className="aspect-[4/5] w-full transition-transform duration-200 ease-out group-hover:scale-[1.03] sm:aspect-[4/3]"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-santa-night via-santa-night/80 to-transparent p-3 pt-12 sm:p-5 sm:pt-16">
-                <h3 className="font-display text-lg uppercase leading-tight sm:text-2xl">{recipient.title}</h3>
-                <p className="mt-1 text-xs leading-snug text-santa-cream/85 sm:text-base">“{recipient.line}”</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-const STEPS = [
-  { title: 'Choose your box', copy: `Pick the ${formatKsh(3500)} or ${formatKsh(5000)} mystery box.`, icon: Gift },
-  { title: 'Add your message', copy: 'Include a personal note if you want.', icon: PenLine },
-  { title: 'Complete your pre-order', copy: 'Pay securely and let Snack Quest handle the surprise.', icon: Wallet },
-];
-
-export function HowItWorks() {
-  return (
-    <section aria-labelledby="how-title" className="bg-santa-cream px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-      <div className="mx-auto max-w-6xl">
-        <h2 id="how-title" className={displayTitle('max-w-3xl text-[2.1rem] text-santa-night sm:text-[3rem]')}>
-          Three steps to a different kind of Christmas.
-        </h2>
-        <ol className="mt-10 grid gap-4 md:grid-cols-3 md:gap-6">
+        <h3 className="sr-only">How ordering works</h3>
+        <ol className="mt-10 grid gap-4 rounded-[1.75rem] bg-white p-5 shadow-santa-card sm:grid-cols-3 sm:p-6">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="relative rounded-[1.75rem] bg-white p-6 shadow-santa-card sm:p-8">
-              <span className="font-display text-[3.5rem] leading-none text-santa-orange">{index + 1}</span>
-              <step.icon aria-hidden="true" className="absolute right-6 top-7 size-8 text-santa-purple" strokeWidth={1.75} />
-              <h3 className="mt-3 text-xl font-extrabold uppercase tracking-wide text-santa-night">{step.title}</h3>
-              <p className="mt-2 text-base text-santa-charcoal/75">{step.copy}</p>
+            <li key={step.title} className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-santa-purple font-display text-xl text-white">
+                {index + 1}
+              </span>
+              <span>
+                <span className="block text-base font-extrabold leading-tight text-santa-night">{step.title}</span>
+                <span className="mt-0.5 flex items-center gap-1.5 text-sm text-santa-charcoal/70">
+                  <step.icon aria-hidden="true" className="size-4 shrink-0 text-santa-orange" />
+                  {step.copy}
+                </span>
+              </span>
             </li>
           ))}
         </ol>
-      </div>
-    </section>
-  );
-}
-
-export function AllocationSection() {
-  return (
-    <section
-      aria-labelledby="allocation-title"
-      className="relative isolate overflow-hidden bg-gradient-to-br from-santa-purple to-santa-night px-4 py-16 text-santa-cream sm:px-6 sm:py-24 lg:px-8"
-    >
-      <SnowSpeckle className="-z-10" />
-      <div className="mx-auto max-w-4xl text-center">
-        <h2 id="allocation-title" className={displayTitle('text-[2.4rem] sm:text-[3.5rem]')}>
-          Only {SECRET_SANTA_ALLOCATION} Christmas orders.
-        </h2>
-        <p className="mx-auto mt-4 max-w-2xl text-lg text-santa-cream/85">
-          We&apos;re keeping this Christmas campaign exclusive. Once the {SECRET_SANTA_ALLOCATION} pre-order slots are
-          claimed, the campaign closes.
-        </p>
-
-        <AllocationBar tall className="mt-10" />
-        <dl className="mt-6 grid grid-cols-3 gap-3">
-          <div className="rounded-2xl bg-white/10 p-4">
-            <dd className="font-display text-[2.25rem] leading-none sm:text-[3rem]">{SECRET_SANTA_ALLOCATION}</dd>
-            <dt className="mt-2 text-xs font-extrabold uppercase tracking-wider text-santa-cream/75 sm:text-sm">Total orders</dt>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-4">
-            <dd className="font-display text-[2.25rem] leading-none text-santa-glow sm:text-[3rem]">
-              <LiveFigure figure="claimed" />
-            </dd>
-            <dt className="mt-2 text-xs font-extrabold uppercase tracking-wider text-santa-cream/75 sm:text-sm">Successfully claimed</dt>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-4">
-            <dd className="font-display text-[2.25rem] leading-none text-santa-lime sm:text-[3rem]">
-              <LiveFigure figure="remaining" />
-            </dd>
-            <dt className="mt-2 text-xs font-extrabold uppercase tracking-wider text-santa-cream/75 sm:text-sm">Orders remaining</dt>
-          </div>
-        </dl>
-        <ClosedNotice className="mt-8" />
-        <p className="mt-6 text-sm text-santa-cream/70">
-          Only paid orders count. A payment that doesn&apos;t go through never takes a place.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-export function CountdownSection() {
-  return (
-    <section aria-labelledby="clock-title" className="relative isolate overflow-hidden bg-santa-night px-4 pb-16 text-santa-cream sm:px-6 sm:pb-24 lg:px-8">
-      <StringLights count={14} />
-      <div className="mx-auto max-w-4xl pt-6 text-center">
-        <h2 id="clock-title" className={displayTitle('text-[2.2rem] sm:text-[3.25rem]')}>
-          The Christmas clock is <span className="text-santa-orange">ticking.</span>
-        </h2>
-        <p className="mt-3 text-lg text-santa-cream/85">Get your surprise sorted before the pre-orders close.</p>
-        <Countdown size="lg" className="mx-auto mt-10 max-w-3xl" />
-        <p className="mt-6 text-base font-bold text-santa-glow">Pre-orders close {SECRET_SANTA_DEADLINE_LABEL}.</p>
+        <DeliveryPromise className="mt-4 text-balance text-center text-sm font-semibold text-santa-charcoal/80 sm:text-base" />
       </div>
     </section>
   );
@@ -473,16 +326,18 @@ export function FinalCall() {
         <p className="mx-auto mt-4 max-w-xl text-lg font-semibold text-santa-night">
           Give someone you love a chance to discover something new. Give them an Asian snack adventure.
         </p>
+        <ClosedNotice className="mt-6 text-white" />
         <div className="mt-8 flex justify-center">
           <PreorderLink
             label="Pre-order your Christmas box"
             className="bg-santa-night px-5 text-center shadow-santa-card hover:bg-santa-night-raised focus-visible:ring-santa-cream sm:px-7"
           />
         </div>
-        <p className="mt-6 text-base font-bold text-santa-night">
-          <LiveFigure figure="remaining" /> of {SECRET_SANTA_ALLOCATION} orders left · Closes 21 December, 2:00 PM EAT
-        </p>
-        <DeliveryPromise className="mt-2 text-base font-semibold text-santa-night/85" />
+        <WhileOpen>
+          <p className="mt-6 text-base font-bold text-santa-night">
+            <LiveFigure figure="remaining" /> of {SECRET_SANTA_ALLOCATION} orders left · Closes 21 December, 2:00 PM EAT
+          </p>
+        </WhileOpen>
         <p className="mt-8 font-display text-2xl uppercase tracking-wide text-white">The world in every bite.</p>
       </div>
     </section>

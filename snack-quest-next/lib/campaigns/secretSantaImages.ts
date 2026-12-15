@@ -4,8 +4,8 @@
  *
  * To add a photo: put the file in `public/secret-santa/` and set its slot
  * below to `{ src: '/secret-santa/<file>', alt: '<what it shows>' }`.
- * A slot left `null` draws a designed placeholder in the campaign colours,
- * so the page is finished with or without a photo in any slot.
+ * A box slot left `null` draws a designed placeholder in the campaign
+ * colours, so the page is finished with or without a box photo.
  *
  * `fit: 'contain'` is for a cut-out on a transparent background (the
  * Ultimate box's product shot today); every lifestyle photograph should
@@ -47,26 +47,13 @@ export const SECRET_SANTA_HERO_PHOTO: HeroPhoto = {
   mobile: { src: '/secret-santa/hero-mobile.webp', width: 1024, height: 1536, clearTop: 0.3 },
 };
 
-export const SECRET_SANTA_IMAGES = {
-  /** The three highlights under "This Christmas, give something unexpected". */
-  story: {
-    discover: {
-      src: '/secret-santa/story-discover.webp',
-      alt: 'A young woman studying a pink packet of Japanese snacks from her open Snack Quest box beside a Christmas tree',
-      position: '50% 30%',
-    } as CampaignImageSlot,
-    surprise: {
-      src: '/secret-santa/story-surprise.webp',
-      alt: 'A girl grinning as she opens a Snack Quest box of Asian snacks from her older brother',
-      position: '50% 35%',
-    } as CampaignImageSlot,
-    share: {
-      src: '/secret-santa/story-share.webp',
-      alt: 'Three generations of a family sharing Asian snacks from a Snack Quest box around a coffee table at Christmas',
-      position: '50% 45%',
-    } as CampaignImageSlot,
-  },
+/** One photograph on the "Real boxes. Real reactions." wall. */
+export interface CustomerPhoto extends CampaignImage {
+  /** `wide` spans two columns: a landscape photo. Every other photo is cropped 4:5. */
+  shape: 'portrait' | 'wide';
+}
 
+export const SECRET_SANTA_IMAGES = {
   /** Box cards. A box's image uploaded in Admin → Products wins over these. */
   boxes: {
     /** A real Discovery Box: a tall photo, framed on the Snack Quest sticker and the snacks. */
@@ -82,36 +69,43 @@ export const SECRET_SANTA_IMAGES = {
     } as CampaignImageSlot,
   },
 
-  /** "Who deserves a little Asian snack adventure?" */
-  recipients: {
-    'uncles-aunties': {
-      src: '/secret-santa/recipient-uncles-aunties.webp',
-      alt: 'An aunt opening a ribboned Snack Quest box as her niece and nephew lean in, laughing',
-      position: '50% 35%',
-    } as CampaignImageSlot,
-    'anime-kdrama-fans': {
-      src: '/secret-santa/recipient-anime-kdrama-fans.webp',
-      alt: 'Two friends in hoodies laughing over instant noodles and Pocky from a Snack Quest box during a late-night show marathon',
-    } as CampaignImageSlot,
-    siblings: {
-      src: '/secret-santa/recipient-siblings.webp',
-      alt: 'Two brothers by the Christmas tree, one fanning his mouth after a spicy Korean snack while the other laughs',
+  /**
+   * Real Snack Quest customers with their boxes, in the order the wall lays
+   * them out: on a wide screen two rows of portrait, portrait, wide, then
+   * wide, portrait, portrait. Only photos of real customers belong here.
+   */
+  customers: [
+    {
+      src: '/secret-santa/customer-peek.webp',
+      alt: 'A customer peeking out from behind the lid of his open Snack Quest box of Asian snacks',
+      shape: 'portrait',
+    },
+    {
+      src: '/secret-santa/customer-full-box.webp',
+      alt: 'A customer holding an open Snack Quest box packed to the brim with Asian snacks',
+      shape: 'portrait',
       position: '50% 40%',
-    } as CampaignImageSlot,
-    friends: {
-      src: '/secret-santa/recipient-friends.webp',
-      alt: 'Four friends around a coffee table as one opens a Snack Quest box of Asian snacks',
-      position: '48% 50%',
-    } as CampaignImageSlot,
-    /** For now the Discover photo again: swap in a couple when there is one. */
-    'special-someone': {
-      src: '/secret-santa/story-discover.webp',
-      alt: 'A young woman delighted by a pink packet of Japanese snacks from her Snack Quest box',
-      position: '55% 30%',
-    } as CampaignImageSlot,
-    children: {
-      src: '/secret-santa/recipient-children.webp',
-      alt: 'Three children on a rug discovering Asian snacks in an open Snack Quest box',
-    } as CampaignImageSlot,
-  },
+    },
+    {
+      src: '/secret-santa/customer-unboxing.webp',
+      alt: 'A customer smiling at her open Snack Quest box, a "Thank you, Explorer!" card on top of the snacks',
+      shape: 'wide',
+    },
+    {
+      src: '/secret-santa/customer-tasting.webp',
+      alt: 'Two friends sitting outside, one opening a packet of Korean snacks from their Snack Quest box',
+      shape: 'wide',
+      position: '50% 60%',
+    },
+    {
+      src: '/secret-santa/customer-couple.webp',
+      alt: 'Two customers holding their Snack Quest box with its sticker',
+      shape: 'portrait',
+    },
+    {
+      src: '/secret-santa/customer-card.webp',
+      alt: 'A customer holding up the "Thank you, Explorer!" card from her Snack Quest box',
+      shape: 'portrait',
+    },
+  ] as readonly CustomerPhoto[],
 } as const;
