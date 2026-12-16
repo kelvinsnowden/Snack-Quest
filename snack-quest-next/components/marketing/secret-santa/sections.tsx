@@ -166,14 +166,21 @@ export function CustomerWall() {
       <div className="mx-auto max-w-6xl">
         <div className="max-w-3xl">
           <Eyebrow className="bg-white/10 text-santa-lime ring-1 ring-santa-lime/30">Snack Quest customers</Eyebrow>
-          <h2 id="customers-title" className={displayTitle('mt-4 text-[2.1rem] sm:text-[3rem]')}>
-            Only <span className="text-santa-lime">50 people</span> get to see this face on Christmas.
+          <h2 id="customers-title" className={displayTitle('mt-4 text-balance text-[2.1rem] sm:text-[3rem]')}>
+            <span aria-hidden="true">🎄 </span>Make this Secret Santa{' '}
+            <span className="text-santa-lime">unforgettable!</span>
+            <span aria-hidden="true"> 🎁</span>
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-santa-cream/85">
-            Every photo here is a real customer with their box. We&apos;re packing {SECRET_SANTA_ALLOCATION} for
-            Christmas. Once {SECRET_SANTA_ALLOCATION} are paid for, Secret Santa closes.
+            Our Secret Santa Snack Boxes are available for PRE-ORDER, but here’s the catch…
           </p>
-          <p className="mt-3 text-lg font-bold text-santa-cream">Wait, and you&apos;re back to socks and gift cards.</p>
+          <p className={displayTitle('mt-4 text-balance text-[1.75rem] text-santa-orange sm:text-[2.25rem]')}>
+            We can only fulfil {SECRET_SANTA_ALLOCATION} orders!
+          </p>
+          <p className="mt-4 text-lg leading-relaxed text-santa-cream/85">
+            Don’t wait until the last minute. <strong className="text-santa-cream">Book yours NOW</strong> and secure
+            your Christmas surprise.
+          </p>
         </div>
 
         <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
