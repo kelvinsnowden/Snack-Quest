@@ -462,3 +462,69 @@ describe('the 50-order allocation', () => {
     expect((await secretSantaService.getStatus()).state).toBe('closed');
   });
 });
+
+describe('boxes sold outside the website', () => {
+  it('come off the places left, as a total that saving twice never doubles', async () => {
+    await secretSantaService.setSoldElsewhere(13, 'staff-1');
+    await secretSantaService.setSoldElsewhere(13, 'staff-1');
+
+    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 13, remaining: 37, state: 'open' });
+    expect(await secretSantaService.getSalesSummary()).toMatchObject({
+      paidOnWebsite: 0,
+      soldElsewhere: 13,
+      claimed: 13,
+      remaining: 37,
+      soldElsewhereUpdatedBy: 'staff-1',
+    });
+
+    // A mistake is fixed by typing the right total.
+    await secretSantaService.setSoldElsewhere(4, 'staff-1');
+    expect((await secretSantaService.getStatus()).remaining).toBe(46);
+  });
+
+  it('are kept when a checkout holds a place and when a website order is paid', async () => {
+    await secretSantaService.setSoldElsewhere(5, 'staff-1');
+    const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput());
+    expect((await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID)).soldElsewhere).toBe(5);
+
+    await service().handlePaymentResult({
+      status: 'succeeded' as const,
+      ...(await paymentFor(result.checkoutSessionId)),
+      amountKes: result.pricing.totalKes,
+      mpesaReceiptNumber: 'SANTA00010',
+    });
+
+    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 6, remaining: 44 });
+    expect(await secretSantaService.getSalesSummary()).toMatchObject({ paidOnWebsite: 1, soldElsewhere: 5 });
+  });
+
+  it('close the campaign when they and website orders fill all 50', async () => {
+    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 3);
+    await secretSantaService.setSoldElsewhere(3, 'staff-1');
+
+    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 50, remaining: 0, state: 'sold_out' });
+    await expect(service().startWebCheckout(BUSINESS_ID, checkoutInput())).rejects.toThrow(
+      'All 50 Christmas orders have been claimed',
+    );
+    expect(initiateStkPushMock).not.toHaveBeenCalled();
+  });
+
+  it('cannot take a place a website customer has paid for, and must be a whole number', async () => {
+    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 2);
+
+    expect(await secretSantaService.setSoldElsewhere(3, 'staff-1')).toEqual({ saved: false, max: 2 });
+    expect((await secretSantaService.getStatus()).claimed).toBe(SECRET_SANTA_ALLOCATION - 2);
+    await expect(secretSantaService.setSoldElsewhere(-1, 'staff-1')).rejects.toThrow(RangeError);
+    await expect(secretSantaService.setSoldElsewhere(1.5, 'staff-1')).rejects.toThrow(RangeError);
+  });
+
+  it('leave room only for checkouts that fit, so the last places cannot be held twice', async () => {
+    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 3);
+    await secretSantaService.setSoldElsewhere(2, 'staff-1');
+
+    const first = await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'x', SECRET_SANTA_LIMITS);
+    const second = await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'y', SECRET_SANTA_LIMITS);
+    expect(first.held).toBe(true);
+    expect(second).toMatchObject({ held: false, reason: 'busy' });
+  });
+});

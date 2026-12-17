@@ -14,7 +14,11 @@ import {
   type SecretSantaBoxDefinition,
   type SecretSantaStatus,
 } from '@/lib/campaigns/secretSanta';
-import { seasonalCampaignRepository, type HoldResult } from '@/repositories/seasonalCampaignRepository';
+import {
+  seasonalCampaignRepository,
+  type HoldResult,
+  type SeasonalCampaignLedger,
+} from '@/repositories/seasonalCampaignRepository';
 import type { Package } from '@/types';
 
 /**
@@ -107,17 +111,48 @@ class SecretSantaService {
     });
   }
 
+  /**
+   * What the page shows. `claimed` is paid boxes only: paid on the
+   * website, plus paid boxes sold elsewhere and recorded in Admin. A
+   * checkout still waiting on M-Pesa is never counted.
+   */
   async getStatus(nowMs: number = Date.now()): Promise<SecretSantaStatus> {
     const ledger = await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID);
     return {
       campaignId: SECRET_SANTA_CAMPAIGN_ID,
       allocation: SECRET_SANTA_ALLOCATION,
-      claimed: ledger.paidCount,
-      remaining: secretSantaRemaining(ledger.paidCount),
-      state: secretSantaState(ledger.paidCount, nowMs),
+      claimed: ledger.claimedCount,
+      remaining: secretSantaRemaining(ledger.claimedCount),
+      state: secretSantaState(ledger.claimedCount, nowMs),
       deadline: SECRET_SANTA_DEADLINE_ISO,
       serverTimeMs: nowMs,
     };
+  }
+
+  /** The breakdown behind the page's count, for Admin. */
+  async getSalesSummary(nowMs: number = Date.now()): Promise<SecretSantaSalesSummary> {
+    return salesSummary(await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID), nowMs);
+  }
+
+  /**
+   * Records the total number of paid boxes sold outside the website.
+   * Refused, with the most it can be, when it would take places website
+   * customers have already paid for.
+   */
+  async setSoldElsewhere(
+    count: number,
+    actorId: string,
+    nowMs: number = Date.now(),
+  ): Promise<{ saved: true; summary: SecretSantaSalesSummary } | { saved: false; max: number }> {
+    const result = await seasonalCampaignRepository.setSoldElsewhere(
+      SECRET_SANTA_CAMPAIGN_ID,
+      count,
+      { allocation: SECRET_SANTA_ALLOCATION },
+      actorId,
+      nowMs,
+    );
+    if (!result.saved) return { saved: false, max: result.max };
+    return { saved: true, summary: salesSummary(result.ledger, nowMs) };
   }
 
   /** Holds a place for a checkout about to send an M-Pesa prompt. Keyed by the paying phone. */
@@ -129,6 +164,32 @@ class SecretSantaService {
   releasePlace(phoneNumber: string): Promise<void> {
     return seasonalCampaignRepository.releaseHold(SECRET_SANTA_CAMPAIGN_ID, phoneNumber);
   }
+}
+
+export interface SecretSantaSalesSummary {
+  allocation: number;
+  paidOnWebsite: number;
+  soldElsewhere: number;
+  /** `paidOnWebsite + soldElsewhere`: what the page counts as claimed. */
+  claimed: number;
+  remaining: number;
+  /** Checkouts waiting on an M-Pesa prompt right now. Not counted as claimed. */
+  payingNow: number;
+  soldElsewhereUpdatedAtMs: number | null;
+  soldElsewhereUpdatedBy: string | null;
+}
+
+function salesSummary(ledger: SeasonalCampaignLedger, nowMs: number): SecretSantaSalesSummary {
+  return {
+    allocation: SECRET_SANTA_ALLOCATION,
+    paidOnWebsite: ledger.paidCount,
+    soldElsewhere: ledger.soldElsewhere,
+    claimed: ledger.claimedCount,
+    remaining: secretSantaRemaining(ledger.claimedCount),
+    payingNow: Object.values(ledger.holds).filter((hold) => hold.expiresAtMs > nowMs).length,
+    soldElsewhereUpdatedAtMs: ledger.soldElsewhereUpdatedAtMs,
+    soldElsewhereUpdatedBy: ledger.soldElsewhereUpdatedBy,
+  };
 }
 
 /** What a refused hold tells the buyer. Written for them, not for a log. */

@@ -261,7 +261,7 @@ class OrderService {
     if (campaignOutcome?.counted) {
       await publishEvent(snapshot.businessId, 'SecretSantaOrderClaimed', 'order', orderId, {
         campaignId: SECRET_SANTA_CAMPAIGN_ID,
-        claimed: campaignOutcome.paidCount,
+        claimed: campaignOutcome.claimedCount,
         // True only when this payment arrived after its place had lapsed
         // and been taken: the money is real, so the order stands, and
         // someone has to choose between honouring and refunding it.

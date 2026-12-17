@@ -81,6 +81,7 @@ export const en = {
       '/admin/withdrawals': 'Withdrawals',
       '/admin/reconciliation': 'Reconciliation',
       '/admin/discount-codes': 'Discount codes',
+      '/admin/secret-santa': 'Secret Santa',
       '/admin/faqs': 'FAQ',
       '/admin/marketing-emails': 'Marketing Emails',
       '/admin/marketing-sms': 'Marketing SMS',

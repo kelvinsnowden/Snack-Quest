@@ -26,6 +26,11 @@ import { adminFirestore } from '@/lib/firebase/admin';
  *   failed or cancelled payment removes its hold at once; one nobody
  *   answers lapses at `expiresAtMs`. Lapsed holds are dropped on every
  *   write, so the map only ever holds live checkouts.
+ *
+ * And one number: `soldElsewhere`, boxes the owner sold and was paid for
+ * outside the website (WhatsApp, Instagram, in person) and recorded in
+ * Admin. They come out of the same allocation, so the claimed count is
+ * `paid` plus `soldElsewhere`, and every check below uses that sum.
  */
 
 const COLLECTION = 'seasonalCampaigns';
@@ -48,9 +53,16 @@ export interface CampaignPaidEntry {
 
 export interface SeasonalCampaignLedger {
   campaignId: string;
+  /** Paid orders on the website: the size of `paid`. */
   paidCount: number;
   paid: Record<string, CampaignPaidEntry>;
   holds: Record<string, CampaignHold>;
+  /** Paid boxes sold outside the website, as recorded in Admin. */
+  soldElsewhere: number;
+  soldElsewhereUpdatedAtMs: number | null;
+  soldElsewhereUpdatedBy: string | null;
+  /** `paidCount + soldElsewhere`: the places actually taken. */
+  claimedCount: number;
 }
 
 export interface CampaignLimits {
@@ -58,6 +70,11 @@ export interface CampaignLimits {
   deadlineMs: number;
   holdMs: number;
 }
+
+export type SoldElsewhereResult =
+  | { saved: true; ledger: SeasonalCampaignLedger }
+  /** More than the places not already paid for on the website. */
+  | { saved: false; reason: 'over_allocation'; max: number };
 
 export type HoldResult =
   | { held: true; paidCount: number }
@@ -78,13 +95,24 @@ function ledgerRef(campaignId: string): DocumentReference {
   return adminFirestore.collection(COLLECTION).doc(campaignId);
 }
 
+/** A count read back from the document: a whole number, never negative. */
+function wholeCount(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : 0;
+}
+
 function readLedger(campaignId: string, data: FirebaseFirestore.DocumentData | undefined): SeasonalCampaignLedger {
   const paid = (data?.paid as Record<string, CampaignPaidEntry> | undefined) ?? {};
+  const paidCount = Object.keys(paid).length;
+  const soldElsewhere = wholeCount(data?.soldElsewhere);
   return {
     campaignId,
     paid,
-    paidCount: Object.keys(paid).length,
+    paidCount,
     holds: (data?.holds as Record<string, CampaignHold> | undefined) ?? {},
+    soldElsewhere,
+    soldElsewhereUpdatedAtMs: typeof data?.soldElsewhereUpdatedAtMs === 'number' ? data.soldElsewhereUpdatedAtMs : null,
+    soldElsewhereUpdatedBy: typeof data?.soldElsewhereUpdatedBy === 'string' ? data.soldElsewhereUpdatedBy : null,
+    claimedCount: paidCount + soldElsewhere,
   };
 }
 
@@ -95,11 +123,15 @@ function liveHolds(holds: Record<string, CampaignHold>, nowMs: number): Record<s
 function writeLedger(tx: Transaction, ref: DocumentReference, ledger: SeasonalCampaignLedger): void {
   // The whole document, not a merge: the maps are rewritten as one value
   // so a dropped hold is actually gone rather than left behind by a merge.
+  // Which is also why every field is listed here: one left out is wiped.
   tx.set(ref, {
     campaignId: ledger.campaignId,
     paid: ledger.paid,
     paidCount: Object.keys(ledger.paid).length,
     holds: ledger.holds,
+    soldElsewhere: ledger.soldElsewhere,
+    soldElsewhereUpdatedAtMs: ledger.soldElsewhereUpdatedAtMs,
+    soldElsewhereUpdatedBy: ledger.soldElsewhereUpdatedBy,
     updatedAt: FieldValue.serverTimestamp(),
   });
 }
@@ -119,7 +151,7 @@ class SeasonalCampaignRepository {
   /**
    * Takes, or renews, the place a checkout needs before an M-Pesa prompt
    * is sent. Refused when the deadline has passed, when every place is
-   * paid for, or when paid orders and other live checkouts already fill
+   * claimed, or when claimed places and other live checkouts already fill
    * the allocation.
    *
    * A phone that already holds a place renews its own hold rather than
@@ -160,11 +192,11 @@ class SeasonalCampaignRepository {
       if (nowMs >= limits.deadlineMs) {
         return { held: false, reason: 'closed', paidCount: ledger.paidCount };
       }
-      if (ledger.paidCount >= limits.allocation) {
+      if (ledger.claimedCount >= limits.allocation) {
         return { held: false, reason: 'sold_out', paidCount: ledger.paidCount };
       }
       const othersHolding = Object.keys(holds).filter((key) => key !== holderKey).length;
-      if (ledger.paidCount + othersHolding >= limits.allocation) {
+      if (ledger.claimedCount + othersHolding >= limits.allocation) {
         return { held: false, reason: 'busy', paidCount: ledger.paidCount };
       }
 
@@ -187,6 +219,47 @@ class SeasonalCampaignRepository {
       writeLedger(tx, ref, { ...ledger, holds });
     });
   }
+
+  /**
+   * Records how many paid boxes were sold outside the website. Replaces
+   * the number rather than adding to it, so typing the same total twice
+   * never counts twice, and a mistake is fixed by typing the right one.
+   *
+   * At most the places not already paid for on the website: a box sold
+   * on WhatsApp cannot take a place a website customer has paid for.
+   * Live checkouts are not protected the same way, because the sales
+   * being recorded have already happened; a held checkout that then pays
+   * is flagged as oversold, like one whose hold lapsed.
+   */
+  async setSoldElsewhere(
+    campaignId: string,
+    count: number,
+    limits: Pick<CampaignLimits, 'allocation'>,
+    actorId: string,
+    nowMs: number = Date.now(),
+  ): Promise<SoldElsewhereResult> {
+    if (!Number.isInteger(count) || count < 0) {
+      throw new RangeError('The number sold elsewhere must be a whole number, 0 or more.');
+    }
+    const ref = ledgerRef(campaignId);
+    return adminFirestore.runTransaction(async (tx) => {
+      const ledger = readLedger(campaignId, (await tx.get(ref)).data());
+      const max = Math.max(0, limits.allocation - ledger.paidCount);
+      if (count > max) {
+        return { saved: false, reason: 'over_allocation', max } as const;
+      }
+      const next: SeasonalCampaignLedger = {
+        ...ledger,
+        holds: liveHolds(ledger.holds, nowMs),
+        soldElsewhere: count,
+        soldElsewhereUpdatedAtMs: nowMs,
+        soldElsewhereUpdatedBy: actorId,
+        claimedCount: ledger.paidCount + count,
+      };
+      writeLedger(tx, ref, next);
+      return { saved: true, ledger: next } as const;
+    });
+  }
 }
 
 /**
@@ -207,10 +280,11 @@ export async function readCampaignForPaidInTransaction(
  * the same transaction that creates the order, so the count and the
  * orders cannot disagree.
  *
- * `oversold` is true only when the place had been given up (its hold
- * lapsed and someone else took it) before this payment arrived. The
- * money is real and the order is kept; the flag is there so a person is
- * told to honour or refund it.
+ * `oversold` is true only when every place was already claimed when
+ * this payment arrived (its hold lapsed and someone else took the place,
+ * or boxes sold elsewhere were recorded while it was paying). The money
+ * is real and the order is kept; the flag is there so a person is told
+ * to honour or refund it.
  */
 export function recordPaidInTransaction(
   tx: Transaction,
@@ -218,12 +292,12 @@ export function recordPaidInTransaction(
   entry: { snapshotId: string; orderId: string; packageId: string; holderKey: string },
   limits: Pick<CampaignLimits, 'allocation'>,
   nowMs: number = Date.now(),
-): { counted: boolean; oversold: boolean; paidCount: number } {
+): { counted: boolean; oversold: boolean; paidCount: number; claimedCount: number } {
   const { ledger, ref } = read;
   if (entry.snapshotId in ledger.paid) {
-    return { counted: false, oversold: false, paidCount: ledger.paidCount };
+    return { counted: false, oversold: false, paidCount: ledger.paidCount, claimedCount: ledger.claimedCount };
   }
-  const oversold = ledger.paidCount >= limits.allocation;
+  const oversold = ledger.claimedCount >= limits.allocation;
   const holds = liveHolds(ledger.holds, nowMs);
   delete holds[entry.holderKey];
   const paid = {
@@ -236,7 +310,8 @@ export function recordPaidInTransaction(
     },
   };
   writeLedger(tx, ref, { ...ledger, paid, holds });
-  return { counted: true, oversold, paidCount: Object.keys(paid).length };
+  const paidCount = Object.keys(paid).length;
+  return { counted: true, oversold, paidCount, claimedCount: paidCount + ledger.soldElsewhere };
 }
 
 export const seasonalCampaignRepository = new SeasonalCampaignRepository();
