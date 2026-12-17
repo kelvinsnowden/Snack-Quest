@@ -61,10 +61,10 @@ export const SECRET_SANTA_IMAGES = {
       alt: 'An open Snack Quest Discovery Box packed with Asian snacks, with a "Thank you, Explorer!" card on top',
       position: '50% 48%',
     } as CampaignImageSlot,
-    /** A real Ultimate Box, cropped to the card's 5:4 frame: the sticker, the snacks and the drinks. */
+    /** A real Ultimate Box, a still from a customer video cropped to the card's 5:4 frame. */
     ultimate: {
       src: '/secret-santa/box-ultimate.webp',
-      alt: 'An open Snack Quest Ultimate Box packed with snacks and cans of drink, with a "Thank you, Explorer!" card in front',
+      alt: 'An open Snack Quest Ultimate Box packed with snacks and bottled drinks, beside a second Snack Quest box',
     } as CampaignImageSlot,
   },
 
