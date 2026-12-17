@@ -1,4 +1,5 @@
 import { conversationService, ConversationNotFoundError } from '@/services/conversationService';
+import { RegularOrdersPausedError } from '@/services/regularOrders';
 import { conversationRepository } from '@/repositories/conversationRepository';
 import { verifyWhatchimpBridgeRequest } from '@/lib/webhooks/whatchimpBridgeAuth';
 import type { WhatchimpCheckoutRequest } from '@/types/whatchimpBridge';
@@ -42,6 +43,9 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     if (error instanceof ConversationNotFoundError) {
       return Response.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof RegularOrdersPausedError) {
+      return Response.json({ error: error.message, reason: 'regular_orders_paused' }, { status: 409 });
     }
     throw error;
   }

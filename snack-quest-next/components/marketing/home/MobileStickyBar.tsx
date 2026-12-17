@@ -1,5 +1,9 @@
+'use client';
+
 import Link from 'next/link';
-import { ShoppingBag } from 'lucide-react';
+import { Gift, ShoppingBag } from 'lucide-react';
+import { usePreordersOnly } from '@/components/marketing/PreordersOnly';
+import { SECRET_SANTA_PREORDER_HREF } from '@/lib/campaigns/secretSanta';
 import { WhatsAppCheckoutButton } from '@/components/marketing/WhatsAppCheckoutButton';
 import { GENERIC_ORDER_MESSAGE } from '@/lib/whatsapp/orderLink';
 
@@ -20,6 +24,7 @@ import { GENERIC_ORDER_MESSAGE } from '@/lib/whatsapp/orderLink';
  * the one that only moved the page was the one worth losing.
  */
 export function MobileStickyBar({ packageId }: { packageId?: string } = {}) {
+  const preordersOnly = usePreordersOnly();
   const buyHref = packageId ? `/checkout?box=${encodeURIComponent(packageId)}` : '/checkout';
 
   return (
@@ -36,19 +41,26 @@ export function MobileStickyBar({ packageId }: { packageId?: string } = {}) {
           rather than a support line, and that distinction is the whole
           reason it is here.
         */}
-        <WhatsAppCheckoutButton
-          source="mobile_sticky_bar"
-          message={GENERIC_ORDER_MESSAGE}
-          className="text-small shrink-0 px-3.5 py-2.5"
-        >
-          Order on chat
-        </WhatsAppCheckoutButton>
+        {/* Regular orders on chat are paused along with the checkout (Secret Santa pre-orders only). */}
+        {preordersOnly ? null : (
+          <WhatsAppCheckoutButton
+            source="mobile_sticky_bar"
+            message={GENERIC_ORDER_MESSAGE}
+            className="text-small shrink-0 px-3.5 py-2.5"
+          >
+            Order on chat
+          </WhatsAppCheckoutButton>
+        )}
         <Link
-          href={buyHref}
+          href={preordersOnly ? SECRET_SANTA_PREORDER_HREF : buyHref}
           className="bg-primary text-small flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 font-semibold text-white shadow-[0_20px_60px_-15px_rgb(255_122_0/0.5)]"
         >
-          <ShoppingBag className="size-4" aria-hidden="true" />
-          Buy now
+          {preordersOnly ? (
+            <Gift className="size-4" aria-hidden="true" />
+          ) : (
+            <ShoppingBag className="size-4" aria-hidden="true" />
+          )}
+          {preordersOnly ? 'Pre-order Secret Santa' : 'Buy now'}
         </Link>
       </div>
     </div>

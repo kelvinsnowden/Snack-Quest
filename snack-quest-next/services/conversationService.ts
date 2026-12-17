@@ -61,6 +61,7 @@ import {
   type SecretSantaDeliveryDate,
 } from '@/lib/campaigns/secretSanta';
 import { secretSantaRefusalMessage, secretSantaService } from './secretSantaService';
+import { RegularOrdersPausedError, regularOrdersPaused, regularOrdersPausedMessage } from './regularOrders';
 import { RESCUE_OFFER_EVENTS } from '@/lib/analytics/rescueOfferEvents';
 import { CREATOR_PACKAGE_DISCOUNT_KES } from '@/lib/creators/creatorCheckoutDiscount';
 import { isSelfReferral } from '@/lib/creators/selfReferralGuard';
@@ -614,6 +615,19 @@ class ConversationService {
       return this.replyWithWalletBalance(businessId, conversationId, phoneNumber);
     }
 
+    // Secret Santa pre-orders only (§ Christmas pre-order campaign). The
+    // bot only ever sells regular boxes, so while those are paused every
+    // turn is answered with the pre-order link instead. A payment prompt
+    // already on the customer's phone is left to finish.
+    if (
+      existing?.conversation.currentStep !== 'awaiting_payment_confirmation' &&
+      (await regularOrdersPaused(businessId))
+    ) {
+      const botReply = await regularOrdersPausedMessage();
+      await this.reply(businessId, conversationId, phoneNumber, botReply);
+      return { conversationId, botReply };
+    }
+
     if (isNewConversation) {
       return this.sendWelcome(businessId, conversationId, phoneNumber);
     }
@@ -697,6 +711,14 @@ class ConversationService {
       body: `[Product Catalog selection] ${product.name}`,
       providerMessageId: null,
     });
+
+    // Secret Santa pre-orders only: answered, not refused, so the
+    // customer gets the pre-order link rather than silence.
+    if (!isSecretSantaPackage(product.id) && (await regularOrdersPaused(businessId))) {
+      const botReply = await regularOrdersPausedMessage();
+      await this.reply(businessId, conversationId, phoneNumber, botReply);
+      return { conversationId, nextStep: existing?.conversation.currentStep ?? 'started', botReply };
+    }
 
     const { nextStep, stateBlobPatch, botReply } = bootstrapFromCatalogSelection(product, {
       referralCode: options.referralCode,
@@ -850,6 +872,16 @@ class ConversationService {
      * an unpaid order must not hold one of the 50.
      */
     const isCampaignCheckout = requested.some((item) => isSecretSantaPackage(item.packageId));
+
+    // Secret Santa pre-orders only (§ Christmas pre-order campaign). The
+    // website already sends shoppers to the Secret Santa page; this is
+    // the server's own answer for anything that reaches it anyway.
+    // Staff orders are not affected: they are how sales made elsewhere
+    // are recorded.
+    if (!isCampaignCheckout && !input.initiatedBy && (await regularOrdersPaused(businessId))) {
+      throw new WebCheckoutConflictError(await regularOrdersPausedMessage());
+    }
+
     let campaignDeliveryDate: SecretSantaDeliveryDate | null = null;
     if (isCampaignCheckout) {
       if (requested.length > 1 || requested[0].quantity !== 1) {
@@ -2614,6 +2646,9 @@ class ConversationService {
     product: ValidatedCatalogProduct,
     options: StartOptions = {},
   ): Promise<{ conversationId: string; nextStep: ConversationStep }> {
+    if (!isSecretSantaPackage(product.id) && (await regularOrdersPaused(businessId))) {
+      throw new RegularOrdersPausedError(await regularOrdersPausedMessage());
+    }
     const existing = await conversationRepository.findActiveByPhoneNumber(businessId, phoneNumber);
     if (existing?.conversation.status === 'agent_assigned') {
       throw new Error(
@@ -2844,6 +2879,12 @@ class ConversationService {
 
     const stateBlob = conversation.stateBlob;
     const isPickup = stateBlob.deliveryMethod === 'pickup';
+
+    // A checkout begun before regular orders were paused still stops
+    // here, before any price is frozen or prompt sent.
+    if (!isSecretSantaPackage(stateBlob.packageId ?? '') && (await regularOrdersPaused(businessId))) {
+      throw new RegularOrdersPausedError(await regularOrdersPausedMessage());
+    }
 
     const currentPackage = await packageRepository.findById(businessId, stateBlob.packageId ?? '');
     const currentPriceKes = currentPackage?.priceKes ?? stateBlob.priceKes ?? 0;
