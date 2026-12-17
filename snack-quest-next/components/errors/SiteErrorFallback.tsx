@@ -124,12 +124,12 @@ export function SiteErrorFallback({
 
         <div>
           <h1 className="font-display text-foreground text-4xl leading-none uppercase sm:text-5xl">
-            We’ll be right back.
+            We’re making an update.
           </h1>
           <p className="text-foreground/75 mt-4 text-base text-pretty">
             {preordersOpen
-              ? 'Our website is having a problem on our side. You can still pre-order your Secret Santa box: message us on WhatsApp and we’ll sort out the rest.'
-              : 'Our website is having a problem on our side. Try again in a few minutes, or message us on WhatsApp.'}
+              ? 'The site is getting a quick update and will be back shortly. You can still pre-order your Secret Santa box on WhatsApp in the meantime.'
+              : 'The site is getting a quick update and will be back shortly. Message us on WhatsApp if you need anything in the meantime.'}
           </p>
         </div>
 
