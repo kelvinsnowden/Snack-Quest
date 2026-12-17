@@ -43,6 +43,7 @@ import {
   Settings,
   Share2,
   Ticket,
+  Gift,
   TrendingUp,
   Truck,
   Tv,
@@ -168,6 +169,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: '/admin/reconciliation', label: 'Reconciliation', icon: Scale, section: 'finance', group: 'Money' },
 
   { href: '/admin/discount-codes', label: 'Discount codes', shortLabel: 'Discounts', icon: Ticket, section: 'marketing', group: 'Marketing' },
+  { href: '/admin/secret-santa', label: 'Secret Santa', icon: Gift, section: 'marketing', group: 'Marketing' },
   { href: '/admin/faqs', label: 'FAQ', icon: HelpCircle, section: 'marketing', group: 'Marketing' },
   { href: '/admin/marketing-emails', label: 'Marketing Emails', icon: Mail, section: 'marketing', group: 'Marketing' },
   { href: '/admin/marketing-sms', label: 'Marketing SMS', shortLabel: 'SMS', icon: MessageSquare, section: 'marketing', group: 'Marketing' },
@@ -229,6 +231,7 @@ export const NAV_PERMISSION: Record<string, PermissionKey> = {
   '/admin/withdrawals': 'finance.view',
   '/admin/reconciliation': 'finance.view',
   '/admin/discount-codes': 'marketing.discounts.manage',
+  '/admin/secret-santa': 'marketing.campaigns.manage',
   '/admin/faqs': 'content.manage',
   '/admin/marketing-emails': 'marketing.messages.manage',
   '/admin/marketing-sms': 'marketing.messages.manage',

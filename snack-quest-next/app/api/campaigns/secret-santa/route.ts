@@ -7,8 +7,9 @@ import { secretSantaService } from '@/services/secretSantaService';
  * its counter moves when someone else's payment lands.
  *
  * Public by design. It carries counts only, no names, phones or orders,
- * and "claimed" is paid orders and nothing else: a checkout still waiting
- * on M-Pesa holds a place but is never shown as claimed.
+ * and "claimed" is paid boxes and nothing else (paid on the website, or
+ * sold and paid for elsewhere and recorded in Admin): a checkout still
+ * waiting on M-Pesa holds a place but is never shown as claimed.
  *
  * Cached at the edge for a few seconds so a busy page is a handful of
  * database reads a minute, not one per visitor per poll.

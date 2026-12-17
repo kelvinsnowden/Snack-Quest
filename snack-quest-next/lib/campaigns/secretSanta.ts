@@ -137,14 +137,14 @@ export type SecretSantaState = 'open' | 'sold_out' | 'closed';
  * Whether the campaign takes orders. The deadline wins over the count:
  * after 2 PM on the 21st the campaign is closed even with places left.
  */
-export function secretSantaState(paidCount: number, nowMs: number): SecretSantaState {
+export function secretSantaState(claimedCount: number, nowMs: number): SecretSantaState {
   if (nowMs >= SECRET_SANTA_DEADLINE_MS) return 'closed';
-  if (paidCount >= SECRET_SANTA_ALLOCATION) return 'sold_out';
+  if (claimedCount >= SECRET_SANTA_ALLOCATION) return 'sold_out';
   return 'open';
 }
 
-export function secretSantaRemaining(paidCount: number): number {
-  return Math.max(0, SECRET_SANTA_ALLOCATION - paidCount);
+export function secretSantaRemaining(claimedCount: number): number {
+  return Math.max(0, SECRET_SANTA_ALLOCATION - claimedCount);
 }
 
 export interface TimeLeft {
