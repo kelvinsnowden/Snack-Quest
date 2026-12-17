@@ -14,7 +14,9 @@ import { secretSantaStatus } from '@/lib/campaigns/secretSanta';
  * left open across the deploy keeps showing "23 of 50" instead of a
  * blank. Nothing current reads them.
  */
-export function GET(): Response {
+// `async` though nothing is awaited: the security audit's route inventory
+// (lib/audit/routeInventory.ts) finds handlers by `export async function`.
+export async function GET(): Promise<Response> {
   const status = secretSantaStatus(Date.now());
   return Response.json(
     {

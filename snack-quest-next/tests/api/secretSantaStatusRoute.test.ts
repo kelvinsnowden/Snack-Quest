@@ -21,7 +21,7 @@ describe('GET /api/campaigns/secret-santa', () => {
     const collection = vi.spyOn(Firestore.prototype, 'collection');
     const getAll = vi.spyOn(Firestore.prototype, 'getAll');
 
-    const response = GET();
+    const response = await GET();
     const body = await response.json();
 
     expect(body).toMatchObject({ available: 23, total: 50, state: 'open' });
@@ -35,9 +35,9 @@ describe('GET /api/campaigns/secret-santa', () => {
   it('says closed from 2:00 PM on 21 December, and never sold out', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(SECRET_SANTA_DEADLINE_MS - 1));
-    expect((await GET().json()).state).toBe('open');
+    expect((await (await GET()).json()).state).toBe('open');
 
     vi.setSystemTime(new Date(SECRET_SANTA_DEADLINE_MS));
-    expect(await GET().json()).toMatchObject({ state: 'closed', available: 23, total: 50 });
+    expect(await (await GET()).json()).toMatchObject({ state: 'closed', available: 23, total: 50 });
   });
 });
