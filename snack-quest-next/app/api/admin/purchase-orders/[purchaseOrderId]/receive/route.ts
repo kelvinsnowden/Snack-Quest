@@ -6,6 +6,8 @@ import {
 } from '@/services/purchaseOrderService';
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 interface ReceiveBody {
   /** Real expiry (YYYY-MM-DD) read off the physical delivery, keyed by packageId — see `PurchaseOrderService.receivePurchaseOrder`'s doc comment. */
@@ -75,6 +77,7 @@ export async function POST(
       after: { status: 'received' },
     });
 
+    invalidateCachedReads(CACHE_TAGS.packages);
     return Response.json({ ok: true });
   } catch (error) {
     if (error instanceof PurchaseOrderNotFoundError) {

@@ -9,9 +9,9 @@ import { SecretSantaSales } from '@/components/admin/SecretSantaSales';
 export const metadata: Metadata = { title: 'Secret Santa' };
 
 /**
- * Secret Santa 2026 in Admin (§ Christmas pre-order campaign): where the
- * page's "left" count comes from, and the one number staff set by hand,
- * paid boxes sold outside the website.
+ * Secret Santa 2026 in Admin (§ Christmas pre-order campaign): what has
+ * sold, and the one number staff set by hand, paid boxes sold outside
+ * the website.
  */
 export default async function AdminSecretSantaPage() {
   const session = await requireStaffSession();
@@ -21,7 +21,7 @@ export default async function AdminSecretSantaPage() {
       <div>
         <h1 className="text-foreground text-2xl font-bold tracking-tight md:text-3xl">Secret Santa 2026</h1>
         <p className="text-muted-foreground mt-1 text-sm">
-          The 50 Christmas boxes on{' '}
+          What has sold from{' '}
           <Link href={SECRET_SANTA_PATH} className="text-foreground underline underline-offset-2" target="_blank">
             the Secret Santa page
           </Link>

@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { businessRepository } from '@/repositories/businessRepository';
 import { getCurrentBusinessId } from './currentBusinessId';
+import { CACHE_TAGS, PUBLIC_DATA_REVALIDATE_SECONDS } from '@/lib/cache/tags';
 import type { Business } from '@/types';
 
 /**
@@ -19,20 +20,15 @@ import type { Business } from '@/types';
  * just to render the site name and WhatsApp number in the header.
  * Those change roughly never.
  *
- * Five minutes is chosen against what this data actually is: a
- * business name, a phone number, social links. Nobody edits those and
- * then needs the change visible in the same breath, and if they do,
- * five minutes is not a support call. Stock and prices are NOT read
- * through here — they come from `packageRepository` on each page, and
- * stay live.
+ * Fifteen minutes, and tagged (§ Firestore read budget): saving Admin
+ * settings invalidates the `business` tag, so an edit shows at once and
+ * the TTL is only the backstop for a change made some other way.
  */
-const CACHE_TTL_SECONDS = 300;
-
 const loadBusiness = unstable_cache(
   async (businessId: string): Promise<Business | null> =>
     businessRepository.findById(businessId),
   ['marketing-current-business'],
-  { revalidate: CACHE_TTL_SECONDS, tags: ['business'] },
+  { revalidate: PUBLIC_DATA_REVALIDATE_SECONDS, tags: [CACHE_TAGS.business] },
 );
 
 export const getCurrentBusiness = cache(async (): Promise<Business | null> => {

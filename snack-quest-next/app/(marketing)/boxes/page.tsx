@@ -3,13 +3,13 @@ import Image from 'next/image';
 import type { Metadata } from 'next';
 import { PackageSearch } from 'lucide-react';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
-import { packageRepository } from '@/repositories/packageRepository';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { formatKes } from '@/lib/orders/format';
 import { buildPageMetadata } from '@/lib/seo/pageMetadata';
 import { getSiteUrl } from '@/lib/seo/siteUrl';
 import { safeJsonLd } from '@/lib/seo/safeJsonLd';
+import { getActivePackages } from '@/lib/marketing/cachedCatalog';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Our boxes',
@@ -19,7 +19,7 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default async function BoxesPage() {
   const businessId = getCurrentBusinessId();
-  const packages = await packageRepository.listActive(businessId);
+  const packages = await getActivePackages(businessId);
   const siteUrl = getSiteUrl();
 
   const itemListJsonLd = {

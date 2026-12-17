@@ -4,6 +4,8 @@ import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { parseSnackItemBody } from '@/lib/recipes/parseSnackItemBody';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
 import { priceBookService } from '@/services/priceBookService';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 function errorResponse(error: unknown): Response | null {
   if (error instanceof SnackItemNotFoundError) {
@@ -59,6 +61,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       before: { name: before.name, expectedUnitCostKes: before.costPending ? null : before.expectedUnitCostKes },
       after: { name: parsed.draft.name, expectedUnitCostKes: costChanges ? newCost : before.costPending ? null : before.expectedUnitCostKes },
     });
+    invalidateCachedReads(CACHE_TAGS.snackItems);
     return Response.json({ ok: true });
   } catch (error) {
     const response = errorResponse(error);
@@ -87,6 +90,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       entityId: id,
       after: null,
     });
+    invalidateCachedReads(CACHE_TAGS.snackItems);
     return Response.json({ ok: true });
   } catch (error) {
     const response = errorResponse(error);

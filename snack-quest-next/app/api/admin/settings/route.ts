@@ -7,6 +7,8 @@ import {
 } from '@/services/businessSettingsService';
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 /** Reads this tenant's own Business config (§ Admin: Settings). */
 export async function GET(request: Request): Promise<Response> {
@@ -103,6 +105,7 @@ export async function PATCH(request: Request): Promise<Response> {
       before: before as unknown as Record<string, unknown>,
       after: after as unknown as Record<string, unknown>,
     });
+    invalidateCachedReads(CACHE_TAGS.business);
     return Response.json({ business: after });
   } catch (error) {
     if (error instanceof BusinessNotFoundError) {

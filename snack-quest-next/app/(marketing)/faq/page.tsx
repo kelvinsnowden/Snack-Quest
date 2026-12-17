@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { WhatsAppOrderButton } from '@/components/marketing/WhatsAppOrderButton';
 import { buildPageMetadata } from '@/lib/seo/pageMetadata';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
-import { faqRepository } from '@/repositories/faqRepository';
 import { safeJsonLd } from '@/lib/seo/safeJsonLd';
+import { getActiveFaqs } from '@/lib/marketing/cachedCatalog';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Frequently asked questions',
@@ -17,7 +17,7 @@ export default async function FaqPage() {
   const businessId = getCurrentBusinessId();
   // Same "never 500 the whole page" resilience as the homepage's FAQ
   // section — a query failure just means the list is empty here too.
-  const faqs = await faqRepository.listActive(businessId).catch(() => []);
+  const faqs = await getActiveFaqs(businessId).catch(() => []);
 
   const faqJsonLd = {
     '@context': 'https://schema.org',

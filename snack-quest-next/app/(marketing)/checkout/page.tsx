@@ -5,14 +5,13 @@ import { regularOrdersPaused } from '@/services/regularOrders';
 import { SECRET_SANTA_PREORDER_HREF } from '@/lib/campaigns/secretSanta';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
 import { REFERRAL_COOKIE_NAME, resolveReferralCode } from '@/lib/creators/referralCookie';
-import { packageRepository } from '@/repositories/packageRepository';
 import { getDeliveryFloorKes } from '@/lib/delivery/deliveryFloor';
 import { guaranteedPickCountFor } from '@/lib/packages/guaranteedPicks';
 import { isOfferExpired } from '@/lib/packages/offerExpiry';
 import { CheckoutForm, type CheckoutBox } from '@/components/checkout/CheckoutForm';
-import { featureFlagService } from '@/services/featureFlagService';
 import { ResumePaymentBanner } from '@/components/checkout/ResumePaymentBanner';
 import { buildPageMetadata } from '@/lib/seo/pageMetadata';
+import { getActivePackages, getPackage, isFeatureEnabled } from '@/lib/marketing/cachedCatalog';
 
 /**
  * `/checkout?box=<packageId>` (§ Website Becomes the Primary Commerce
@@ -62,11 +61,12 @@ export default async function CheckoutPage({
    * whose whole job is to be reached in a hurry from a "Buy now" tap.
    * Nothing in the second read depends on the first.
    *
-   * The boxes stay live on every render: stock is the one thing here
-   * that must never be stale, because a customer choosing a box that
-   * has just sold out only finds out when the payment is refused. The
-   * delivery floor is cached across requests instead — it is a rate
-   * card, not stock. See `lib/delivery/deliveryFloor.ts`.
+   * The boxes come from the data cache (§ Firestore read budget), like
+   * the delivery floor: every checkout view used to re-read them. Stock
+   * shown here can trail a paid order by up to 15 minutes, which is
+   * safe because starting the checkout reads the box afresh and refuses
+   * a quantity that is no longer in stock before any M-Pesa prompt is
+   * sent. Admin edits to a box show at once.
    *
    * The advertised price excludes delivery, so a customer committed to
    * "KES 2,500" and then watched it become 2,750 once they picked a
@@ -86,10 +86,10 @@ export default async function CheckoutPage({
    * toggle can never sell something the switch has withdrawn.
    */
   const [active, deliveryFromKes, sameDayOn, expressOn] = await Promise.all([
-    packageRepository.listActive(businessId),
+    getActivePackages(businessId),
     getDeliveryFloorKes(businessId),
-    featureFlagService.isEnabled(businessId, 'same_day_delivery'),
-    featureFlagService.isEnabled(businessId, 'express_delivery'),
+    isFeatureEnabled(businessId, 'same_day_delivery'),
+    isFeatureEnabled(businessId, 'express_delivery'),
   ]);
 
   // `listActive()` deliberately excludes the exit-intent rescue offer
@@ -98,10 +98,10 @@ export default async function CheckoutPage({
   // own `?box=<id>` link still needs to land on a working checkout
   // for it, so it's fetched and spliced in only when it's the box
   // actually being requested, active, and not expired.
-  let rescueBox: { id: string; data: NonNullable<Awaited<ReturnType<typeof packageRepository.findById>>> } | null =
+  let rescueBox: { id: string; data: NonNullable<Awaited<ReturnType<typeof getPackage>>> } | null =
     null;
   if (requestedBoxId && !active.some(({ id }) => id === requestedBoxId)) {
-    const candidate = await packageRepository.findById(businessId, requestedBoxId);
+    const candidate = await getPackage(businessId, requestedBoxId);
     if (candidate?.isRescueOffer && candidate.isActive && !isOfferExpired(candidate.offerExpiresAt)) {
       rescueBox = { id: requestedBoxId, data: candidate };
     }

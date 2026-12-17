@@ -2,32 +2,35 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
-  SECRET_SANTA_ALLOCATION,
   SECRET_SANTA_DEADLINE_MS,
-  secretSantaRemaining,
   secretSantaState,
   type SecretSantaState,
   type SecretSantaStatus,
 } from '@/lib/campaigns/secretSanta';
 
 /**
- * The campaign's live figures for every component on the page
- * (§ Christmas pre-order campaign): one poll of the status endpoint and
- * one clock, shared, so the hero, the allocation section and the final
- * call can never show two different numbers.
+ * The campaign's figures for every component on the page (§ Christmas
+ * pre-order campaign): the availability the server rendered and one
+ * clock, shared, so the hero, the stock bar and the final call can never
+ * show two different numbers.
+ *
+ * Nothing is polled. The availability is the fixed
+ * `SECRET_SANTA_AVAILABILITY`, so there is no newer figure to fetch, and
+ * the only thing that changes is open to closed at the deadline, which
+ * the clock below works out on its own.
  *
  * The clock is the visitor's own, corrected only when it is plainly wrong
  * (more than a minute off the server's), so a phone set to the wrong day
  * still counts down to the real deadline.
  */
 
-const POLL_MS = 30_000;
 const CLOCK_TRUST_MS = 60_000;
 
 interface SecretSantaLive {
-  allocation: number;
-  claimed: number;
-  remaining: number;
+  /** The "23" in "23 out of 50 available". */
+  available: number;
+  /** The "50". */
+  total: number;
   state: SecretSantaState;
   /** The current time on the campaign's clock, updated every second. */
   nowMs: number;
@@ -42,7 +45,6 @@ export function SecretSantaStatusProvider({
   initial: SecretSantaStatus;
   children: React.ReactNode;
 }) {
-  const [claimed, setClaimed] = useState(initial.claimed);
   // The first render, on the server and again while hydrating, uses the
   // server's time so both produce the same markup; the real clock takes
   // over in the effect below.
@@ -65,41 +67,14 @@ export function SecretSantaStatusProvider({
     };
   }, [initial.serverTimeMs]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function refresh() {
-      try {
-        const response = await fetch('/api/campaigns/secret-santa', { cache: 'no-store' });
-        if (!response.ok) return;
-        const next = (await response.json()) as SecretSantaStatus;
-        // Claims only ever go up; a cached response older than what is on
-        // screen must not move the counter backwards.
-        if (!cancelled) setClaimed((current) => Math.max(current, next.claimed));
-      } catch {
-        // The figures on screen stay as they were; the next poll tries again.
-      }
-    }
-    const interval = setInterval(refresh, POLL_MS);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, []);
-
   const value = useMemo<SecretSantaLive>(
     () => ({
-      allocation: SECRET_SANTA_ALLOCATION,
-      claimed,
-      remaining: secretSantaRemaining(claimed),
-      state: secretSantaState(claimed, nowMs),
+      available: initial.available,
+      total: initial.total,
+      state: secretSantaState(nowMs),
       nowMs,
     }),
-    [claimed, nowMs],
+    [initial.available, initial.total, nowMs],
   );
 
   return <SecretSantaContext.Provider value={value}>{children}</SecretSantaContext.Provider>;

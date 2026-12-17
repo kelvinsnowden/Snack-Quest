@@ -2,6 +2,8 @@ import { verifyStaffSessionFromRequest } from '@/lib/auth/session';
 import { faqRepository } from '@/repositories/faqRepository';
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 interface CreateFaqBody {
   question?: unknown;
@@ -49,5 +51,6 @@ export async function POST(request: Request): Promise<Response> {
     after: faqInput,
   });
 
+  invalidateCachedReads(CACHE_TAGS.faqs);
   return Response.json({ faqId }, { status: 201 });
 }

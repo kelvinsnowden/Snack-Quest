@@ -5,6 +5,9 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}'],
+    // Stands in for the Next.js data cache, which only exists inside a
+    // Next.js request (see the file).
+    setupFiles: ['tests/setup/nextCache.ts'],
     // The whole suite only ever runs via `firebase emulators:exec` (see
     // package.json `test` script) — safe to default every test to
     // emulator mode so Admin SDK-backed repository tests don't each

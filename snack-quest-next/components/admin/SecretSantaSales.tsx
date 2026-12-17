@@ -7,12 +7,13 @@ import { Label } from '@/components/ui/label';
 import type { SecretSantaSalesSummary } from '@/services/secretSantaService';
 
 /**
- * The Secret Santa count, and the paid boxes sold outside the website
- * (§ Christmas pre-order campaign).
+ * What Secret Santa has sold, and the paid boxes sold outside the
+ * website (§ Christmas pre-order campaign).
  *
- * The number entered is a running total, not today's sales: saving the
- * same total twice changes nothing, and a mistake is fixed by typing the
- * right total.
+ * A record only: the public page always shows the fixed
+ * `SECRET_SANTA_AVAILABILITY`, whatever is entered here. The number
+ * entered is a running total, not today's sales: saving the same total
+ * twice changes nothing, and a mistake is fixed by typing the right total.
  */
 
 function formatEat(ms: number): string {
@@ -42,18 +43,17 @@ export function SecretSantaSales({ initialSummary }: { initialSummary: SecretSan
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const max = Math.max(0, summary.allocation - summary.paidOnWebsite);
   const typed = value.trim() === '' ? null : Number(value);
-  const valid = typed !== null && Number.isInteger(typed) && typed >= 0 && typed <= max;
+  const valid = typed !== null && Number.isInteger(typed) && typed >= 0;
   const unchanged = valid && typed === summary.soldElsewhere;
-  const previewLeft = valid ? summary.allocation - summary.paidOnWebsite - typed : null;
+  const previewTotal = valid ? summary.paidOnWebsite + typed : null;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setSaved(false);
     if (!valid) {
-      setError(`Enter a whole number from 0 to ${max}.`);
+      setError('Enter a whole number, 0 or more.');
       return;
     }
     setBusy(true);
@@ -84,11 +84,16 @@ export function SecretSantaSales({ initialSummary }: { initialSummary: SecretSan
   return (
     <div className="flex flex-col gap-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Left on the page" value={summary.remaining} hint={`of ${summary.allocation}`} />
+        <Stat label="Total sold" value={summary.totalSold} hint="Website and elsewhere" />
         <Stat label="Paid on the website" value={summary.paidOnWebsite} hint="Counted automatically" />
         <Stat label="Sold elsewhere" value={summary.soldElsewhere} hint="Entered below" />
         <Stat label="Paying right now" value={summary.payingNow} hint="Waiting on M-Pesa, not counted yet" />
       </div>
+
+      <p className="text-muted-foreground text-sm">
+        The Secret Santa page always shows {summary.shown.available} out of {summary.shown.total} available. That
+        number is set in the code, so it doesn’t change as boxes sell, and it never stops anyone ordering.
+      </p>
 
       <form onSubmit={save} noValidate className="border-border flex flex-col gap-4 rounded-lg border p-4">
         <div className="flex flex-col gap-1.5">
@@ -106,7 +111,6 @@ export function SecretSantaSales({ initialSummary }: { initialSummary: SecretSan
               inputMode="numeric"
               type="number"
               min={0}
-              max={max}
               step={1}
               value={value}
               onChange={(event) => {
@@ -120,11 +124,11 @@ export function SecretSantaSales({ initialSummary }: { initialSummary: SecretSan
             </Button>
           </div>
           <p id="ss-sold-elsewhere-preview" className="text-muted-foreground text-sm" aria-live="polite">
-            {previewLeft === null
-              ? `At most ${max}: the places not already paid for on the website.`
+            {previewTotal === null
+              ? 'A whole number, 0 or more.'
               : unchanged
-                ? `The page shows ${previewLeft} of ${summary.allocation} left.`
-                : `Once saved, the page shows ${previewLeft} of ${summary.allocation} left.`}
+                ? `${previewTotal} sold in total.`
+                : `Once saved, ${previewTotal} sold in total.`}
           </p>
         </div>
 
@@ -135,7 +139,7 @@ export function SecretSantaSales({ initialSummary }: { initialSummary: SecretSan
         ) : null}
         {saved ? (
           <p role="status" className="text-success text-sm">
-            Saved. The Secret Santa page updates within a few seconds.
+            Saved.
           </p>
         ) : null}
         {summary.soldElsewhereUpdatedAtMs !== null ? (

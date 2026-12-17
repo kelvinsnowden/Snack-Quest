@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Firestore } from 'firebase-admin/firestore';
 import { adminFirestore } from '@/lib/firebase/admin';
 
 const { initiateStkPushMock, queryStkStatusMock } = vi.hoisted(() => ({
@@ -12,7 +13,6 @@ vi.mock('@/lib/integrations/daraja/darajaGateway', () => ({
 
 import {
   ConversationService,
-  WebCheckoutConflictError,
   WebCheckoutValidationError,
 } from '@/services/conversationService';
 import { conversationRepository } from '@/repositories/conversationRepository';
@@ -23,12 +23,12 @@ import { referralLinkRepository } from '@/repositories/referralLinkRepository';
 import { seasonalCampaignRepository } from '@/repositories/seasonalCampaignRepository';
 import { secretSantaService, SECRET_SANTA_LIMITS } from '@/services/secretSantaService';
 import {
-  SECRET_SANTA_ALLOCATION,
+  SECRET_SANTA_AVAILABILITY,
   SECRET_SANTA_BOXES,
   SECRET_SANTA_CAMPAIGN_ID,
+  SECRET_SANTA_DEADLINE_ISO,
   SECRET_SANTA_DEADLINE_MS,
   SECRET_SANTA_DELIVERY_PROMISE,
-  SECRET_SANTA_HOLD_MS,
   secretSantaDeliveryDaysOpen,
   secretSantaDeliveryPromise,
   secretSantaState,
@@ -41,10 +41,11 @@ import { FakeWhatsAppGateway } from '../helpers/fakeWhatsAppGateway';
  * Snack Quest Secret Santa 2026 (§ Christmas pre-order campaign), against
  * the real emulator with only Daraja's HTTP call faked.
  *
- * What these prove is what the campaign promises the people buying from
- * it: 50 places and never 51, one paid order is exactly one claimed place,
- * a payment that fails or is cancelled claims nothing and gives its place
- * back, and nothing is sold after 2 PM on 21 December.
+ * What these prove: the page always shows the same fixed "23 out of 50
+ * available" and never reads an order to say so; that figure never turns
+ * a buyer away (we can deliver more than 50); one paid order is recorded
+ * exactly once for Admin's sales count, a failed or cancelled payment
+ * records nothing; and nothing is sold after 2 PM on 21 December.
  */
 
 const BUSINESS_ID = 'biz-secret-santa-test';
@@ -181,10 +182,9 @@ describe('the campaign clock', () => {
     });
   });
 
-  it('is closed after the deadline even with places left, and sold out at 50 paid', () => {
-    expect(secretSantaState(10, SECRET_SANTA_DEADLINE_MS - 1)).toBe('open');
-    expect(secretSantaState(10, SECRET_SANTA_DEADLINE_MS)).toBe('closed');
-    expect(secretSantaState(SECRET_SANTA_ALLOCATION, SECRET_SANTA_DEADLINE_MS - 1)).toBe('sold_out');
+  it('is open until 2:00 PM on 21 December and closed from then on, with no sold-out state', () => {
+    expect(secretSantaState(SECRET_SANTA_DEADLINE_MS - 1)).toBe('open');
+    expect(secretSantaState(SECRET_SANTA_DEADLINE_MS)).toBe('closed');
   });
 
   it('offers 21 December for delivery only until that day begins in Nairobi', () => {
@@ -253,12 +253,14 @@ describe('checking out a Secret Santa box', () => {
     expect(result.pricing).toMatchObject({ unitPriceKes: 3500, discountKes: 0, totalKes: 3800 });
   });
 
-  it('holds a place while M-Pesa is pending, and shows nothing as claimed yet', async () => {
+  it('notes the buyer as paying while M-Pesa is pending, and records nothing as sold yet', async () => {
     await service().startWebCheckout(BUSINESS_ID, checkoutInput());
 
     const ledger = await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID);
     expect(Object.keys(ledger.holds)).toEqual(['254712345678']);
-    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 0, remaining: 50, state: 'open' });
+    expect(ledger.totalSold).toBe(0);
+    expect(await secretSantaService.getSalesSummary()).toMatchObject({ totalSold: 0, payingNow: 1 });
+    expect(secretSantaService.getStatus()).toMatchObject({ available: 23, total: 50, state: 'open' });
   });
 
   it('is one box per order, with no discount code and no pay-on-delivery', async () => {
@@ -346,8 +348,48 @@ describe('checking out a Secret Santa box', () => {
   });
 });
 
-describe('the 50-order allocation', () => {
-  it('counts one paid order as exactly one claimed place, once, however often success is reported', async () => {
+describe('the places shown on the page', () => {
+  it('are the fixed 23 out of 50, kept in one place', () => {
+    expect(SECRET_SANTA_AVAILABILITY).toEqual({ available: 23, total: 50 });
+  });
+
+  it('are worked out without reading Firestore at all', async () => {
+    await seedPaidLedger(12);
+    // On the class, because `adminFirestore` is a lazy proxy over the real instance.
+    const collection = vi.spyOn(Firestore.prototype, 'collection');
+    const getAll = vi.spyOn(Firestore.prototype, 'getAll');
+    const transaction = vi.spyOn(Firestore.prototype, 'runTransaction');
+
+    const status = secretSantaService.getStatus();
+
+    // A plain value, not a Promise: there is nothing to wait for.
+    expect(status).not.toBeInstanceOf(Promise);
+    expect(status).toEqual({
+      campaignId: SECRET_SANTA_CAMPAIGN_ID,
+      available: 23,
+      total: 50,
+      state: 'open',
+      deadline: SECRET_SANTA_DEADLINE_ISO,
+      serverTimeMs: CAMPAIGN_RUNNING.getTime(),
+    });
+    expect(collection).not.toHaveBeenCalled();
+    expect(getAll).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+    collection.mockRestore();
+    getAll.mockRestore();
+    transaction.mockRestore();
+  });
+
+  it('stay 23 out of 50 however many boxes are sold', async () => {
+    await seedPaidLedger(SECRET_SANTA_AVAILABILITY.total + 10);
+    await secretSantaService.setSoldElsewhere(40, 'staff-1');
+
+    expect(secretSantaService.getStatus()).toMatchObject({ available: 23, total: 50, state: 'open' });
+  });
+});
+
+describe('selling Secret Santa boxes', () => {
+  it('records one paid order exactly once, however often success is reported', async () => {
     const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput());
     const succeeded = {
       status: 'succeeded' as const,
@@ -360,15 +402,13 @@ describe('the 50-order allocation', () => {
     // A late callback, or the recovery sweep, believing the same thing again.
     await service().handlePaymentResult({ ...succeeded, mpesaReceiptNumber: 'SANTA00003' });
 
-    const status = await secretSantaService.getStatus();
-    expect(status).toMatchObject({ claimed: 1, remaining: 49, state: 'open' });
     const ledger = await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID);
-    expect(ledger.holds).toEqual({});
+    expect(ledger).toMatchObject({ paidCount: 1, totalSold: 1, holds: {} });
     const orders = await adminFirestore.collection('orders').where('businessId', '==', BUSINESS_ID).get();
     expect(orders.size).toBe(1);
   });
 
-  it('claims nothing for a failed or cancelled payment, and gives the place back', async () => {
+  it('records nothing for a failed or cancelled payment', async () => {
     const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput());
     await service().handlePaymentResult({
       status: 'failed',
@@ -379,11 +419,11 @@ describe('the 50-order allocation', () => {
     const ledger = await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID);
     expect(ledger.paidCount).toBe(0);
     expect(ledger.holds).toEqual({});
-    expect((await secretSantaService.getStatus()).claimed).toBe(0);
+    expect((await secretSantaService.getSalesSummary()).totalSold).toBe(0);
   });
 
-  it('never lets simultaneous checkouts take more places than are left', async () => {
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 2);
+  it('lets every simultaneous checkout through, however many boxes have sold', async () => {
+    await seedPaidLedger(SECRET_SANTA_AVAILABILITY.total + 2);
 
     const attempts = await Promise.allSettled(
       Array.from({ length: 6 }, (_, i) =>
@@ -391,67 +431,35 @@ describe('the 50-order allocation', () => {
       ),
     );
 
-    const started = attempts.filter((attempt) => attempt.status === 'fulfilled');
-    const refused = attempts.filter((attempt) => attempt.status === 'rejected');
-    expect(started).toHaveLength(2);
-    expect(initiateStkPushMock).toHaveBeenCalledTimes(2);
-    for (const attempt of refused) {
-      expect((attempt as PromiseRejectedResult).reason).toBeInstanceOf(WebCheckoutConflictError);
-    }
+    expect(attempts.filter((attempt) => attempt.status === 'rejected')).toEqual([]);
+    expect(initiateStkPushMock).toHaveBeenCalledTimes(6);
   });
 
-  it('never holds more places than are left when twice as many people try at once', async () => {
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 10);
+  it('never turns anyone away when many people check out at the same moment', async () => {
+    await seedPaidLedger(SECRET_SANTA_AVAILABILITY.total);
 
     const results = await Promise.all(
       Array.from({ length: 20 }, (_, i) =>
         seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, `25470000${i}`, SECRET_SANTA_LIMITS),
       ),
     );
-    const held = results.filter((result) => result.held).length;
-    expect(held).toBeLessThanOrEqual(10);
-    // Anyone turned away was told to try again, never shown an error.
-    for (const result of results.filter((candidate) => !candidate.held)) {
-      expect(['busy', 'contended']).toContain((result as { reason: string }).reason);
-    }
-    expect(Object.keys((await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID)).holds)).toHaveLength(held);
-
-    // Anyone turned away only by the crowd gets a place on retry: up to the last one, and not one more.
-    for (let i = 0; i < 20; i += 1) {
-      await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, `25470000${i}`, SECRET_SANTA_LIMITS);
-    }
-    expect(Object.keys((await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID)).holds)).toHaveLength(10);
+    expect(results.every((result) => result.held)).toBe(true);
   }, 120_000);
 
-  it('lets a phone retry without taking a second place, and frees places nobody paid for', async () => {
+  it('keeps one hold per phone however often it retries', async () => {
     const now = Date.now();
     await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'a', SECRET_SANTA_LIMITS, now);
     await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'a', SECRET_SANTA_LIMITS, now + 1000);
     expect(Object.keys((await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID)).holds)).toEqual(['a']);
-
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 1);
-    await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'b', SECRET_SANTA_LIMITS, now);
-    const blocked = await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'c', SECRET_SANTA_LIMITS, now);
-    expect(blocked).toMatchObject({ held: false, reason: 'busy' });
-
-    // b never answered its prompt: once the hold lapses the place is free again.
-    const later = await seasonalCampaignRepository.acquireHold(
-      SECRET_SANTA_CAMPAIGN_ID,
-      'c',
-      SECRET_SANTA_LIMITS,
-      now + SECRET_SANTA_HOLD_MS + 1,
-    );
-    expect(later.held).toBe(true);
   });
 
-  it('closes the moment the 50th order is paid', async () => {
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION);
+  it('keeps taking orders after the 50th is paid', async () => {
+    await seedPaidLedger(SECRET_SANTA_AVAILABILITY.total);
 
-    await expect(service().startWebCheckout(BUSINESS_ID, checkoutInput())).rejects.toThrow(
-      'All 50 Christmas orders have been claimed',
-    );
-    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 50, remaining: 0, state: 'sold_out' });
-    expect(initiateStkPushMock).not.toHaveBeenCalled();
+    const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput());
+    expect(result.checkoutSessionId).toBeTruthy();
+    expect(initiateStkPushMock).toHaveBeenCalledTimes(1);
+    expect(secretSantaService.getStatus()).toMatchObject({ available: 23, total: 50, state: 'open' });
   });
 
   it('takes no order after 2:00 PM on 21 December', async () => {
@@ -459,30 +467,32 @@ describe('the 50-order allocation', () => {
 
     await expect(service().startWebCheckout(BUSINESS_ID, checkoutInput())).rejects.toThrow();
     expect(initiateStkPushMock).not.toHaveBeenCalled();
-    expect((await secretSantaService.getStatus()).state).toBe('closed');
+    expect(secretSantaService.getStatus().state).toBe('closed');
+    expect(
+      await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'late', SECRET_SANTA_LIMITS),
+    ).toEqual({ held: false, reason: 'closed' });
   });
 });
 
 describe('boxes sold outside the website', () => {
-  it('come off the places left, as a total that saving twice never doubles', async () => {
+  it('are a total that saving twice never doubles, and never change what the page shows', async () => {
     await secretSantaService.setSoldElsewhere(13, 'staff-1');
     await secretSantaService.setSoldElsewhere(13, 'staff-1');
 
-    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 13, remaining: 37, state: 'open' });
     expect(await secretSantaService.getSalesSummary()).toMatchObject({
       paidOnWebsite: 0,
       soldElsewhere: 13,
-      claimed: 13,
-      remaining: 37,
+      totalSold: 13,
+      shown: { available: 23, total: 50 },
       soldElsewhereUpdatedBy: 'staff-1',
     });
+    expect(secretSantaService.getStatus()).toMatchObject({ available: 23, total: 50 });
 
     // A mistake is fixed by typing the right total.
-    await secretSantaService.setSoldElsewhere(4, 'staff-1');
-    expect((await secretSantaService.getStatus()).remaining).toBe(46);
+    expect((await secretSantaService.setSoldElsewhere(4, 'staff-1')).totalSold).toBe(4);
   });
 
-  it('are kept when a checkout holds a place and when a website order is paid', async () => {
+  it('are kept when a checkout starts and when a website order is paid', async () => {
     await secretSantaService.setSoldElsewhere(5, 'staff-1');
     const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput());
     expect((await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID)).soldElsewhere).toBe(5);
@@ -494,37 +504,25 @@ describe('boxes sold outside the website', () => {
       mpesaReceiptNumber: 'SANTA00010',
     });
 
-    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 6, remaining: 44 });
-    expect(await secretSantaService.getSalesSummary()).toMatchObject({ paidOnWebsite: 1, soldElsewhere: 5 });
+    expect(await secretSantaService.getSalesSummary()).toMatchObject({
+      paidOnWebsite: 1,
+      soldElsewhere: 5,
+      totalSold: 6,
+    });
   });
 
-  it('close the campaign when they and website orders fill all 50', async () => {
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 3);
-    await secretSantaService.setSoldElsewhere(3, 'staff-1');
+  it('can be any whole number, with no cap, and never close the campaign', async () => {
+    await seedPaidLedger(SECRET_SANTA_AVAILABILITY.total - 2);
 
-    expect(await secretSantaService.getStatus()).toMatchObject({ claimed: 50, remaining: 0, state: 'sold_out' });
-    await expect(service().startWebCheckout(BUSINESS_ID, checkoutInput())).rejects.toThrow(
-      'All 50 Christmas orders have been claimed',
-    );
-    expect(initiateStkPushMock).not.toHaveBeenCalled();
-  });
-
-  it('cannot take a place a website customer has paid for, and must be a whole number', async () => {
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 2);
-
-    expect(await secretSantaService.setSoldElsewhere(3, 'staff-1')).toEqual({ saved: false, max: 2 });
-    expect((await secretSantaService.getStatus()).claimed).toBe(SECRET_SANTA_ALLOCATION - 2);
+    expect(await secretSantaService.setSoldElsewhere(100, 'staff-1')).toMatchObject({
+      paidOnWebsite: 48,
+      soldElsewhere: 100,
+      totalSold: 148,
+    });
     await expect(secretSantaService.setSoldElsewhere(-1, 'staff-1')).rejects.toThrow(RangeError);
     await expect(secretSantaService.setSoldElsewhere(1.5, 'staff-1')).rejects.toThrow(RangeError);
-  });
 
-  it('leave room only for checkouts that fit, so the last places cannot be held twice', async () => {
-    await seedPaidLedger(SECRET_SANTA_ALLOCATION - 3);
-    await secretSantaService.setSoldElsewhere(2, 'staff-1');
-
-    const first = await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'x', SECRET_SANTA_LIMITS);
-    const second = await seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, 'y', SECRET_SANTA_LIMITS);
-    expect(first.held).toBe(true);
-    expect(second).toMatchObject({ held: false, reason: 'busy' });
+    const result = await service().startWebCheckout(BUSINESS_ID, checkoutInput());
+    expect(result.checkoutSessionId).toBeTruthy();
   });
 });

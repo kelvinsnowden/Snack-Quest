@@ -1,9 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
-import { packageRepository } from '@/repositories/packageRepository';
 import { getSiteUrl } from '@/lib/seo/siteUrl';
 import { listPosts } from '@/lib/blog/posts';
 import { ACADEMY_ARTICLES } from '@/lib/creators/academy';
+import { getActivePackages } from '@/lib/marketing/cachedCatalog';
 
 /**
  * Reads live package data — same reasoning as app/(marketing)/layout.tsx's
@@ -35,7 +35,7 @@ const STATIC_ROUTES: Array<{ path: string; changeFrequency: MetadataRoute.Sitema
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
   const businessId = getCurrentBusinessId();
-  const packages = await packageRepository.listActive(businessId);
+  const packages = await getActivePackages(businessId);
 
   const staticEntries: MetadataRoute.Sitemap = STATIC_ROUTES.map(({ path, changeFrequency, priority }) => ({
     url: `${siteUrl}${path}`,

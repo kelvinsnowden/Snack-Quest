@@ -13,11 +13,7 @@ import {
   recordPaidInTransaction,
   type PendingCampaignRead,
 } from '@/repositories/seasonalCampaignRepository';
-import {
-  SECRET_SANTA_ALLOCATION,
-  SECRET_SANTA_CAMPAIGN_ID,
-  isSecretSantaPackage,
-} from '@/lib/campaigns/secretSanta';
+import { SECRET_SANTA_CAMPAIGN_ID, isSecretSantaPackage } from '@/lib/campaigns/secretSanta';
 import { orderLines } from '@/types/checkoutLine';
 import { publishEvent } from '@/lib/events/eventBus';
 import { notificationService } from '@/services/notificationService';
@@ -251,7 +247,6 @@ class OrderService {
                 packageId: campaignLine.packageId,
                 holderKey: snapshot.phoneNumber,
               },
-              { allocation: SECRET_SANTA_ALLOCATION },
             )
           : null;
 
@@ -261,21 +256,10 @@ class OrderService {
     if (campaignOutcome?.counted) {
       await publishEvent(snapshot.businessId, 'SecretSantaOrderClaimed', 'order', orderId, {
         campaignId: SECRET_SANTA_CAMPAIGN_ID,
-        claimed: campaignOutcome.claimedCount,
-        // True only when this payment arrived after its place had lapsed
-        // and been taken: the money is real, so the order stands, and
-        // someone has to choose between honouring and refunding it.
-        oversold: campaignOutcome.oversold,
+        // Every box sold so far, for the record. The campaign has no
+        // allocation for a payment to exceed, so nothing is flagged.
+        totalSold: campaignOutcome.totalSold,
       });
-      if (campaignOutcome.oversold) {
-        await notificationService
-          .notifyAdmin(
-            snapshot.businessId,
-            `Secret Santa: order ${formatOrderNumber(orderNumber)} was paid after all ${SECRET_SANTA_ALLOCATION} places were claimed ` +
-              `(its M-Pesa payment arrived after its place had lapsed). Decide whether to honour or refund it.`,
-          )
-          .catch(() => undefined);
-      }
     }
 
     await publishEvent(snapshot.businessId, 'OrderCreated', 'order', orderId, {
