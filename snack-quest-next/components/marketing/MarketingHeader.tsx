@@ -4,7 +4,9 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, X } from 'lucide-react';
+import { Gift, Menu, X } from 'lucide-react';
+import { Button, type ButtonProps } from '@/components/ui/button';
+import { SECRET_SANTA_CHECKOUT_PATH, SECRET_SANTA_PATH } from '@/lib/campaigns/secretSanta';
 import { BuyNowButton } from './BuyNowButton';
 import { useActiveBox } from './design/ActiveBoxContext';
 import { cn } from '@/lib/utils';
@@ -26,6 +28,44 @@ const NAV_LINKS = [
   { href: '/reviews', label: 'Reviews' },
   { href: '/faq', label: 'FAQ' },
 ];
+
+/**
+ * The header's call to action. On the Secret Santa page the store-wide
+ * "Buy now" would take a visitor to the everyday checkout, where the box
+ * is not a gift, has no delivery day and is not one of the 50; there it
+ * points at the campaign's own two boxes instead. In the campaign's
+ * checkout it steps aside: the visitor is already buying.
+ */
+function HeaderCta({
+  pathname,
+  activeBox,
+  size = 'lg',
+  className,
+  onClick,
+}: {
+  pathname: string | null;
+  activeBox: ReturnType<typeof useActiveBox>;
+  size?: ButtonProps['size'];
+  className?: string;
+  onClick?: () => void;
+}) {
+  if (pathname?.startsWith(SECRET_SANTA_CHECKOUT_PATH)) return null;
+  if (pathname === SECRET_SANTA_PATH) {
+    return (
+      <Button asChild size={size} className={className}>
+        <Link href={`${SECRET_SANTA_PATH}#boxes`} onClick={onClick}>
+          <Gift className="size-4" aria-hidden="true" />
+          Choose a box
+        </Link>
+      </Button>
+    );
+  }
+  return (
+    <BuyNowButton packageId={activeBox?.id} size={size} className={className} onClick={onClick} analyticsSource="header">
+      {activeBox ? `Buy the ${activeBox.name}` : 'Buy now'}
+    </BuyNowButton>
+  );
+}
 
 export function MarketingHeader({ businessName }: { businessName: string }) {
   const pathname = usePathname();
@@ -65,9 +105,7 @@ export function MarketingHeader({ businessName }: { businessName: string }) {
         </nav>
 
         <div className="hidden lg:block">
-          <BuyNowButton packageId={activeBox?.id} size="sm" analyticsSource="header">
-            {activeBox ? `Buy the ${activeBox.name}` : 'Buy now'}
-          </BuyNowButton>
+          <HeaderCta pathname={pathname} activeBox={activeBox} size="sm" />
         </div>
 
         <button
@@ -108,15 +146,8 @@ export function MarketingHeader({ businessName }: { businessName: string }) {
               </li>
             ))}
           </ul>
-          <div className="mt-3">
-            <BuyNowButton
-              packageId={activeBox?.id}
-              className="w-full"
-              onClick={() => setMobileOpen(false)}
-              analyticsSource="header"
-            >
-              {activeBox ? `Buy the ${activeBox.name}` : 'Buy now'}
-            </BuyNowButton>
+          <div className="mt-3 empty:hidden">
+            <HeaderCta pathname={pathname} activeBox={activeBox} className="w-full" onClick={() => setMobileOpen(false)} />
           </div>
         </nav>
       ) : null}

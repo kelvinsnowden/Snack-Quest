@@ -30,7 +30,7 @@ export default async function SecretSantaPage() {
   return (
     <SecretSantaStatusProvider initial={status}>
       <div className="bg-santa-cream text-santa-charcoal">
-        <Hero />
+        <Hero prices={boxes.filter((box) => box.isActive).map((box) => box.priceKes)} />
         <CustomerWall />
         <BoxShowcase boxes={boxes} />
         <FinalCall />

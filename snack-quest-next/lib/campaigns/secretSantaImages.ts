@@ -7,9 +7,8 @@
  * A box slot left `null` draws a designed placeholder in the campaign
  * colours, so the page is finished with or without a box photo.
  *
- * `fit: 'contain'` is for a cut-out on a transparent background (the
- * Ultimate box's product shot today); every lifestyle photograph should
- * use the default, `'cover'`, which fills its frame.
+ * `fit: 'contain'` is for a cut-out on a transparent background; every
+ * photograph should use the default, `'cover'`, which fills its frame.
  *
  * The two boxes can also be given a photo from Admin → Products (the
  * box's image). An uploaded image there wins over the slot here.
@@ -62,10 +61,10 @@ export const SECRET_SANTA_IMAGES = {
       alt: 'An open Snack Quest Discovery Box packed with Asian snacks, with a "Thank you, Explorer!" card on top',
       position: '50% 48%',
     } as CampaignImageSlot,
+    /** A real Ultimate Box, cropped to the card's 5:4 frame: the sticker, the snacks and the drinks. */
     ultimate: {
-      src: '/snack-box-hero.webp',
-      alt: 'The Ultimate Box: a kraft box overflowing with Asian snacks and drinks',
-      fit: 'contain',
+      src: '/secret-santa/box-ultimate.webp',
+      alt: 'An open Snack Quest Ultimate Box packed with snacks and cans of drink, with a "Thank you, Explorer!" card in front',
     } as CampaignImageSlot,
   },
 
