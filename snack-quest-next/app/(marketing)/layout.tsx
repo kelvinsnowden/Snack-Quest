@@ -1,5 +1,8 @@
 import Script from 'next/script';
 import { getCurrentBusiness } from '@/lib/business/currentBusiness';
+import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
+import { regularOrdersPausedForRequest } from '@/services/regularOrders';
+import { PreordersOnlyProvider } from '@/components/marketing/PreordersOnly';
 import { MarketingHeader } from '@/components/marketing/MarketingHeader';
 import { MarketingFooter } from '@/components/marketing/MarketingFooter';
 import { PaymentScreenChrome } from '@/components/marketing/PaymentScreenChrome';
@@ -28,7 +31,10 @@ export default async function MarketingLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const business = await getCurrentBusiness();
+  const [business, preordersOnly] = await Promise.all([
+    getCurrentBusiness(),
+    regularOrdersPausedForRequest(getCurrentBusinessId()),
+  ]);
   const businessName = business?.name ?? 'Snack Quest';
   const siteUrl = getSiteUrl();
 
@@ -91,6 +97,7 @@ export default async function MarketingLayout({
   };
 
   return (
+    <PreordersOnlyProvider value={preordersOnly}>
     <ActiveBoxNameProvider>
       <div className="flex min-h-full flex-col">
         <PageViewTracker />
@@ -151,5 +158,6 @@ export default async function MarketingLayout({
         </PaymentScreenChrome>
       </div>
     </ActiveBoxNameProvider>
+    </PreordersOnlyProvider>
   );
 }

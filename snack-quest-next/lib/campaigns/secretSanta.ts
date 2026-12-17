@@ -58,6 +58,12 @@ export const SECRET_SANTA_PATH = '/secret-santa';
  */
 export const SECRET_SANTA_CHECKOUT_PATH = `${SECRET_SANTA_PATH}/checkout`;
 
+/**
+ * Where a shopper looking for a regular box is sent while only Secret
+ * Santa pre-orders are taken. `from=order` tells the page to say why.
+ */
+export const SECRET_SANTA_PREORDER_HREF = `${SECRET_SANTA_PATH}?from=order`;
+
 /** The line the page and checkout use to promise the delivery days. */
 export const SECRET_SANTA_DELIVERY_PROMISE = 'Delivered on 21 or 22 December. You pick the day.';
 

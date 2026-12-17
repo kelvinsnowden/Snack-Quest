@@ -1,5 +1,6 @@
 import { businessRepository } from '@/repositories/businessRepository';
 import { conversationService } from '@/services/conversationService';
+import { RegularOrdersPausedError } from '@/services/regularOrders';
 import { productService, ProductNotFoundError, ProductNotAvailableError } from '@/services/productService';
 import { verifyWhatchimpBridgeRequest } from '@/lib/webhooks/whatchimpBridgeAuth';
 import { MAX_CHECKOUT_QUANTITY, parseCheckoutQuantity } from '@/lib/checkout/pricing';
@@ -88,6 +89,9 @@ export async function POST(request: Request): Promise<Response> {
     };
     return Response.json(response);
   } catch (error) {
+    if (error instanceof RegularOrdersPausedError) {
+      return Response.json({ error: error.message, reason: 'regular_orders_paused' }, { status: 409 });
+    }
     return Response.json({ error: error instanceof Error ? error.message : 'unknown error' }, { status: 400 });
   }
 }

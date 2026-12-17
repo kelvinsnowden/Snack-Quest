@@ -1,10 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { ShoppingBag } from 'lucide-react';
+import { Gift, ShoppingBag } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { trackEvent } from '@/lib/analytics/trackEvent';
 import { FUNNEL_EVENTS, type BoxSelectedSource } from '@/lib/analytics/funnelEvents';
+import { usePreordersOnly } from '@/components/marketing/PreordersOnly';
+import { SECRET_SANTA_PREORDER_HREF } from '@/lib/campaigns/secretSanta';
 
 /**
  * The site-wide purchase CTA (§ Website Becomes the Primary Commerce
@@ -52,7 +54,22 @@ export function BuyNowButton({
   analyticsPriceKes?: number;
   children?: React.ReactNode;
 }) {
+  const preordersOnly = usePreordersOnly();
   const href = packageId ? `/checkout?box=${encodeURIComponent(packageId)}` : '/checkout';
+
+  // Secret Santa pre-orders only: every buy button offers the pre-order
+  // instead, rather than leading to a checkout that would send the
+  // shopper there anyway. No box was chosen, so no `box_selected`.
+  if (preordersOnly) {
+    return (
+      <Button asChild size={size} variant={variant} className={className}>
+        <Link href={SECRET_SANTA_PREORDER_HREF} onClick={onClick}>
+          <Gift className="size-4" aria-hidden="true" />
+          Pre-order Secret Santa
+        </Link>
+      </Button>
+    );
+  }
 
   function handleClick() {
     // Analytics must never be able to stop someone buying, so this is

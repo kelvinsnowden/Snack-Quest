@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { regularOrdersPaused } from '@/services/regularOrders';
+import { SECRET_SANTA_PREORDER_HREF } from '@/lib/campaigns/secretSanta';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
 import { REFERRAL_COOKIE_NAME, resolveReferralCode } from '@/lib/creators/referralCookie';
 import { packageRepository } from '@/repositories/packageRepository';
@@ -37,6 +40,13 @@ export default async function CheckoutPage({
 }) {
   const { box: requestedBoxId, ref: refParam } = await searchParams;
   const businessId = getCurrentBusinessId();
+
+  // Secret Santa pre-orders only (§ Christmas pre-order campaign): every
+  // way into the regular checkout (a buy button, a creator's link, an
+  // old bookmark) lands on the Secret Santa page, which says why.
+  if (await regularOrdersPaused(businessId)) {
+    redirect(SECRET_SANTA_PREORDER_HREF);
+  }
 
   // `?ref=` when the visitor arrived from a creator's link just now,
   // the cookie when they arrived from one earlier and browsed first.

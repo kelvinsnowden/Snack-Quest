@@ -20,9 +20,14 @@ export const metadata: Metadata = buildPageMetadata({
  * open/closed state are right on first paint; the page then keeps them
  * live by polling `GET /api/campaigns/secret-santa`.
  */
-export default async function SecretSantaPage() {
+export default async function SecretSantaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string }>;
+}) {
   const businessId = getCurrentBusinessId();
-  const [boxes, status] = await Promise.all([
+  const [{ from }, boxes, status] = await Promise.all([
+    searchParams,
     secretSantaService.ensureBoxes(businessId),
     secretSantaService.getStatus(),
   ]);
@@ -30,6 +35,18 @@ export default async function SecretSantaPage() {
   return (
     <SecretSantaStatusProvider initial={status}>
       <div className="bg-santa-cream text-santa-charcoal">
+        {/*
+          Sent here from a regular buy button or the regular checkout
+          (Secret Santa pre-orders only): say why before anything else,
+          so the shopper is not left wondering where their box went.
+        */}
+        {from === 'order' ? (
+          <p role="status" className="bg-santa-lime px-4 py-2.5 text-center text-sm font-semibold text-santa-charcoal">
+            {status.state === 'open'
+              ? 'Regular orders are paused right now. We’re only taking Secret Santa pre-orders 🎄'
+              : 'Regular orders are paused right now.'}
+          </p>
+        ) : null}
         <Hero prices={boxes.filter((box) => box.isActive).map((box) => box.priceKes)} />
         <CustomerWall />
         <BoxShowcase boxes={boxes} />

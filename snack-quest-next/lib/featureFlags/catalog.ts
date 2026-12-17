@@ -74,6 +74,21 @@ export const FEATURE_FLAG_CATALOG: readonly FeatureFlagDefinition[] = [
       'Blocks approving any withdrawal (new or already-pending) via Daraja B2C. Auto-enabled by WithdrawalService the moment a B2C failure is classified as a permanent configuration problem (e.g. an invalid initiator/security credential) — approving again would just hit the identical wall until an operator actually fixes the Daraja B2C credentials in the Integration Portal. Turn this back off manually once that fix is confirmed; it is never cleared automatically.',
     defaultEnabled: false,
   },
+  /*
+   * Secret Santa pre-orders only (§ Christmas pre-order campaign).
+   *
+   * On by default, unlike every flag above: the business asked for
+   * regular orders to stop while the campaign runs, and a default is
+   * the only way that takes effect the moment this ships. Switching it
+   * off is the way back to regular orders.
+   */
+  {
+    key: 'secret_santa_preorders_only',
+    name: 'Secret Santa pre-orders only',
+    description:
+      'Pauses regular orders. The website’s buy buttons and checkout send people to the Secret Santa page, and WhatsApp replies with its link instead of taking an order. Orders staff place in Admin still go through. Switch OFF to take regular orders again.',
+    defaultEnabled: true,
+  },
 ] as const;
 
 const CATALOG_BY_KEY = new Map(FEATURE_FLAG_CATALOG.map((flag) => [flag.key, flag]));
