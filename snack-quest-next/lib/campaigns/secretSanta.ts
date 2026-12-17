@@ -48,12 +48,15 @@ export const SECRET_SANTA_DELIVERY_DAYS = [
 
 export type SecretSantaDeliveryDate = (typeof SECRET_SANTA_DELIVERY_DAYS)[number]['date'];
 
+/** The campaign's landing page. */
+export const SECRET_SANTA_PATH = '/secret-santa';
+
 /**
  * Where every "pre-order" button leads. Kept here, not in a client
  * component file: a plain value imported from a 'use client' module into
  * a server component arrives as a client reference, not as the string.
  */
-export const SECRET_SANTA_CHECKOUT_PATH = '/secret-santa/checkout';
+export const SECRET_SANTA_CHECKOUT_PATH = `${SECRET_SANTA_PATH}/checkout`;
 
 /** The line the page and checkout use to promise the delivery days. */
 export const SECRET_SANTA_DELIVERY_PROMISE = 'Delivered on 21 or 22 December. You pick the day.';

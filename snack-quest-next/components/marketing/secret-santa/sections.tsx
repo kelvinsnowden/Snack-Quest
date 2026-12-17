@@ -21,8 +21,9 @@ import {
   AvailabilityCard,
   BoxCtaLink,
   ClosedNotice,
-  Countdown,
+  CountdownCard,
   DeliveryPromise,
+  HeroUrgency,
   PreorderLink,
   WhileOpen,
 } from './live';
@@ -88,7 +89,10 @@ function HeroPhotoBackdrop() {
   );
 }
 
-export function Hero() {
+/** One line of the hero's facts: an icon and a short sentence. */
+const heroFact = 'flex items-center gap-2 text-balance text-sm font-semibold text-santa-cream sm:text-base';
+
+export function Hero({ prices }: { prices: number[] }) {
   return (
     <section
       id="secret-santa-hero"
@@ -119,10 +123,20 @@ export function Hero() {
               <ArrowDown aria-hidden="true" />
             </a>
           </div>
-          <DeliveryPromise
-            withIcon
-            className="mt-4 flex items-center gap-2 text-balance text-sm font-semibold text-santa-cream sm:text-base"
-          />
+          {/* The price, the delivery day and the deadline, where the decision is made. */}
+          <WhileOpen>
+            <div className="mt-5 space-y-2">
+              {prices.length > 0 ? (
+                <p className={heroFact}>
+                  <Gift aria-hidden="true" className="size-5 shrink-0 text-santa-lime" />
+                  {prices.length === 1 ? 'One mystery box' : `${prices.length === 2 ? 'Two' : prices.length} mystery boxes`}:{' '}
+                  {prices.map(formatKsh).join(' or ')}
+                </p>
+              ) : null}
+              <DeliveryPromise withIcon className={heroFact} />
+              <HeroUrgency className={cn(heroFact, 'lg:hidden')} />
+            </div>
+          </WhileOpen>
         </div>
       </div>
 
@@ -131,11 +145,7 @@ export function Hero() {
       <div className="mx-auto -mt-12 max-w-6xl px-4 pb-12 sm:px-6 lg:mt-8 lg:px-8 lg:pb-20">
         <div className="grid gap-3 sm:grid-cols-2 lg:max-w-[37rem]">
           <AvailabilityCard className="bg-santa-night/60 backdrop-blur-md" />
-          <div className="rounded-3xl border border-white/15 bg-santa-night/60 p-4 backdrop-blur-md">
-            <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-santa-glow">Pre-orders close in</p>
-            <Countdown className="mt-3" />
-            <p className="mt-2 text-xs text-santa-cream/70">21 Dec 2026, 2:00 PM EAT</p>
-          </div>
+          <CountdownCard className="bg-santa-night/60 backdrop-blur-md" />
         </div>
       </div>
     </section>
@@ -165,8 +175,7 @@ export function CustomerWall() {
       <SnowSpeckle className="-z-10" />
       <div className="mx-auto max-w-6xl">
         <div className="max-w-3xl">
-          <Eyebrow className="bg-white/10 text-santa-lime ring-1 ring-santa-lime/30">Snack Quest customers</Eyebrow>
-          <h2 id="customers-title" className={displayTitle('mt-4 text-balance text-[2.1rem] sm:text-[3rem]')}>
+          <h2 id="customers-title" className={displayTitle('text-balance text-[2.1rem] sm:text-[3rem]')}>
             <span aria-hidden="true">🎄 </span>Make this Secret Santa{' '}
             <span className="text-santa-lime">unforgettable!</span>
             <span aria-hidden="true"> 🎁</span>
@@ -183,27 +192,52 @@ export function CustomerWall() {
           </p>
         </div>
 
-        <ul className="mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          {SECRET_SANTA_IMAGES.customers.map((photo) => {
-            const wide = photo.shape === 'wide';
-            return (
-              <li key={photo.src} className={cn('overflow-hidden rounded-[1.5rem] ring-1 ring-white/10', wide && 'col-span-2')}>
-                <SantaPhoto
-                  slot={photo}
-                  fallbackIcon={Smile}
-                  sizes={wide ? '(min-width: 1024px) 576px, 100vw' : '(min-width: 1024px) 288px, 50vw'}
-                  className={wide ? 'aspect-[2/1] w-full lg:aspect-auto lg:h-full' : 'aspect-[4/5] w-full'}
-                />
-              </li>
-            );
-          })}
-        </ul>
+        <p className="mt-10 text-sm font-extrabold uppercase tracking-[0.18em] text-santa-glow">
+          Snack Quest customers
+        </p>
+        {/*
+          On a phone the photos are one swipeable row, so the boxes and their
+          prices come a long scroll sooner; from 640px up, a grid.
+        */}
+        <div
+          role="region"
+          aria-label="Photos of Snack Quest customers"
+          tabIndex={0}
+          className="-mx-4 mt-4 snap-x snap-mandatory overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-santa-lime/60 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="flex gap-3 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            {SECRET_SANTA_IMAGES.customers.map((photo) => {
+              const wide = photo.shape === 'wide';
+              return (
+                <li
+                  key={photo.src}
+                  className={cn(
+                    'w-[74%] shrink-0 snap-start overflow-hidden rounded-[1.5rem] ring-1 ring-white/10 sm:w-auto',
+                    wide && 'sm:col-span-2',
+                  )}
+                >
+                  <SantaPhoto
+                    slot={photo}
+                    fallbackIcon={Smile}
+                    sizes={wide ? '(min-width: 1024px) 576px, (min-width: 640px) 100vw, 74vw' : '(min-width: 1024px) 288px, (min-width: 640px) 50vw, 74vw'}
+                    className={cn('aspect-[4/5] w-full', wide && 'sm:aspect-[2/1] lg:aspect-auto lg:h-full')}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <p aria-hidden="true" className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-santa-cream/60 sm:hidden">
+          Swipe for more <ArrowDown className="size-3.5 -rotate-90" />
+        </p>
 
-        <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="mt-10 sm:flex sm:items-baseline sm:gap-4">
           <p className="shrink-0 text-sm font-extrabold uppercase tracking-[0.18em] text-santa-glow">Who&apos;s getting yours?</p>
-          <ul className="flex flex-wrap gap-2">
+          {/* Plain words, not pills: they are ideas, not buttons, so nothing here looks tappable. */}
+          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-base font-semibold text-santa-cream sm:mt-0 sm:flex sm:flex-wrap sm:gap-x-5">
             {GIFT_IDEAS.map((idea) => (
-              <li key={idea} className="rounded-full bg-white/10 px-4 py-2 text-sm font-bold text-santa-cream ring-1 ring-white/15">
+              <li key={idea} className="flex items-center gap-2">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-santa-lime" />
                 {idea}
               </li>
             ))}
@@ -234,11 +268,6 @@ function BoxCard({ box }: { box: SecretSantaBox }) {
         featured ? 'bg-santa-night text-santa-cream ring-4 ring-santa-lime/70 lg:scale-[1.03]' : 'bg-white text-santa-charcoal',
       )}
     >
-      {featured ? (
-        <p className="absolute right-4 top-4 z-10 rounded-full bg-santa-lime px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-santa-night">
-          Bigger surprise
-        </p>
-      ) : null}
       <div className={cn('relative', featured ? 'bg-[radial-gradient(circle_at_50%_60%,var(--color-santa-purple),transparent_70%)]' : 'bg-santa-cream-deep')}>
         <SantaPhoto
           slot={slot}
@@ -249,9 +278,16 @@ function BoxCard({ box }: { box: SecretSantaBox }) {
         />
       </div>
       <div className="flex flex-1 flex-col p-6 sm:p-8">
-        <h3 id={`box-${box.definition.key}`} className="text-sm font-extrabold uppercase tracking-[0.18em] text-santa-orange">
-          {box.name}
-        </h3>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h3 id={`box-${box.definition.key}`} className="text-sm font-extrabold uppercase tracking-[0.18em] text-santa-orange">
+            {box.name}
+          </h3>
+          {featured ? (
+            <p className="rounded-full bg-santa-lime px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-santa-night">
+              Bigger surprise
+            </p>
+          ) : null}
+        </div>
         <p className={displayTitle('mt-2 text-[1.75rem] sm:text-[2.1rem]', featured ? 'text-santa-cream' : 'text-santa-night')}>
           {box.definition.headline}
         </p>
@@ -262,7 +298,7 @@ function BoxCard({ box }: { box: SecretSantaBox }) {
           {formatKsh(box.priceKes)}
         </p>
         <p className={cn('mt-1 text-sm', featured ? 'text-santa-cream/70' : 'text-santa-charcoal/60')}>
-          What&apos;s inside stays a surprise until it&apos;s unwrapped.
+          Plus delivery. You see the fee before you pay.
         </p>
         <BoxCtaLink
           href={`${CHECKOUT_PATH}?box=${box.definition.key}`}
@@ -312,7 +348,12 @@ export function BoxShowcase({ boxes }: { boxes: SecretSantaBox[] }) {
             </li>
           ))}
         </ol>
-        <DeliveryPromise className="mt-4 text-balance text-center text-sm font-semibold text-santa-charcoal/80 sm:text-base" />
+        <DeliveryPromise className="mt-5 text-balance text-center text-sm font-semibold text-santa-charcoal/80 sm:text-base" />
+        <WhileOpen>
+          <p className="mt-1 text-balance text-center text-sm text-santa-charcoal/70">
+            To their door in Nairobi and nearby towns, or a pickup point anywhere in Kenya.
+          </p>
+        </WhileOpen>
       </div>
     </section>
   );
@@ -339,7 +380,7 @@ export function FinalCall() {
         <div className="mt-8 flex justify-center">
           <PreorderLink
             label="Pre-order your Christmas box"
-            className="bg-santa-night px-5 text-center shadow-santa-card hover:bg-santa-night-raised focus-visible:ring-santa-cream sm:px-7"
+            className="bg-santa-night px-5 text-center text-sm shadow-santa-card hover:bg-santa-night-raised focus-visible:ring-santa-cream sm:px-7 sm:text-base"
           />
         </div>
         <WhileOpen>
