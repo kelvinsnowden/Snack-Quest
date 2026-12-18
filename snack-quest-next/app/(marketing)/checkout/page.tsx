@@ -63,7 +63,7 @@ export default async function CheckoutPage({
    *
    * The boxes come from the data cache (§ Firestore read budget), like
    * the delivery floor: every checkout view used to re-read them. Stock
-   * shown here can trail a paid order by up to 15 minutes, which is
+   * shown here can trail a paid order by up to an hour, which is
    * safe because starting the checkout reads the box afresh and refuses
    * a quantity that is no longer in stock before any M-Pesa prompt is
    * sent. Admin edits to a box show at once.

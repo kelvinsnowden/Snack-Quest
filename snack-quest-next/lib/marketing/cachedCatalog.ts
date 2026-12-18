@@ -15,10 +15,10 @@ import { secretSantaService } from '@/services/secretSantaService';
  *
  * Every one of these used to be a fresh query on every page view: the
  * homepage alone read every active box, every FAQ and every active snack
- * on each visit. Now each is read at most once per 15 minutes for the
+ * on each visit. Now each is read at most once an hour for the
  * whole site, and at once after an admin edits it (see `CACHE_TAGS`).
  *
- * Stock shown on a page may therefore be up to 15 minutes behind a paid
+ * Stock shown on a page may therefore be up to an hour behind a paid
  * order. That is safe: starting a checkout reads the box afresh and
  * refuses a quantity that is no longer in stock, before any M-Pesa
  * prompt is sent.
@@ -47,7 +47,7 @@ const getRescueOfferDocument = cachedRead(
 /**
  * The exit-intent rescue offer while it is on and unexpired. The expiry
  * is checked on every call, not when the copy was cached, so an offer
- * never outlives its deadline by the cache's 15 minutes.
+ * never outlives its deadline by the cache's hour.
  */
 export async function getRescueOffer(businessId: string) {
   const found = await getRescueOfferDocument(businessId);

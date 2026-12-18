@@ -28,7 +28,7 @@ import { CACHE_TAGS, PUBLIC_DATA_REVALIDATE_SECONDS } from '@/lib/cache/tags';
  * layer that removes the round trip from the next visitor's render
  * entirely.
  *
- * Fifteen minutes, and tagged, so the wait is not how a newly published
+ * An hour, and tagged, so the wait is not how a newly published
  * review reaches the site — the admin moderation route calls
  * `revalidateTag('reviews')` and it appears at once. The TTL is the
  * backstop for anything that changes reviews without going through

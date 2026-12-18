@@ -20,7 +20,7 @@ import type { Business } from '@/types';
  * just to render the site name and WhatsApp number in the header.
  * Those change roughly never.
  *
- * Fifteen minutes, and tagged (§ Firestore read budget): saving Admin
+ * An hour, and tagged (§ Firestore read budget): saving Admin
  * settings invalidates the `business` tag, so an edit shows at once and
  * the TTL is only the backstop for a change made some other way.
  */

@@ -96,12 +96,13 @@ const REVENUE_STATUSES: Order['status'][] = ['confirmed', 'dispatched', 'deliver
  * today's traffic reads every view so far today, and the web funnel
  * reads every view of the last 30 days (21,000+ in production). Each
  * Admin page load used to repeat those reads in full. They are now kept
- * for a few minutes, so Admin can be reloaded freely (§ Firestore read
- * budget). The figures can be that many minutes behind, which the
- * cards' daily and 30-day numbers can easily carry.
+ * (§ Firestore read budget): today's traffic for an hour, and the 30-day
+ * funnel's visitor counts for a day, because one refresh of the funnel
+ * alone reads about 21,000 documents against a free allowance of 50,000
+ * reads a day. A 30-day funnel a day behind still says the same thing.
  */
-const TODAY_TRAFFIC_REVALIDATE_SECONDS = 10 * 60;
-const WEB_FUNNEL_VISITORS_REVALIDATE_SECONDS = 30 * 60;
+const TODAY_TRAFFIC_REVALIDATE_SECONDS = 60 * 60;
+const WEB_FUNNEL_VISITORS_REVALIDATE_SECONDS = 24 * 60 * 60;
 
 const todaysTraffic = cachedRead(
   (businessId: string, date: string) => analyticsRollupService.computeTrafficDay(businessId, date),

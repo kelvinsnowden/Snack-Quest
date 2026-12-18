@@ -33,8 +33,12 @@ export type CacheTag = (typeof CACHE_TAGS)[keyof typeof CACHE_TAGS];
 
 /**
  * How long a cached copy is used before the next request refreshes it:
- * 15 minutes. Not how an edit reaches the site (the admin action
+ * one hour. Not how an edit reaches the site (the admin action
  * invalidates its tag at once), only the backstop for a change made some
  * other way, such as a seed script or a stock change from a paid order.
+ *
+ * An hour rather than minutes because the database's whole free
+ * allowance is 50,000 reads a day, and a refresh of the public pages
+ * reads every active box, FAQ, snack and published review.
  */
-export const PUBLIC_DATA_REVALIDATE_SECONDS = 900;
+export const PUBLIC_DATA_REVALIDATE_SECONDS = 60 * 60;
