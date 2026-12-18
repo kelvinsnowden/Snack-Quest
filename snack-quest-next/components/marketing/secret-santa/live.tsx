@@ -17,8 +17,8 @@ import { santaPrimaryCta } from './decor';
 
 /**
  * The parts of the Secret Santa page that move (§ Christmas pre-order
- * campaign): the countdown, the order counter and the buttons that close
- * when the campaign does. Every one reads the same live figures from
+ * campaign): the countdown, the availability and the buttons that close
+ * when the campaign does. Every one reads the same figures from
  * `SecretSantaStatusProvider`.
  */
 
@@ -93,30 +93,25 @@ export function Countdown({ size = 'md', className }: { size?: 'md' | 'lg'; clas
   );
 }
 
-/**
- * What is left of the 50, as a gauge that starts full and empties as
- * orders are paid for. A bar of what has been claimed would sit empty at
- * launch, which reads as "nobody wants this"; the stock left is the
- * same true figure, and the one a buyer acts on.
- */
+/** The "23 out of 50 available" as a gauge: how full it is is what is still available. */
 export function StockBar({ className }: { className?: string }) {
-  const { remaining, allocation } = useSecretSanta();
-  const percent = Math.min(100, (remaining / allocation) * 100);
+  const { available, total } = useSecretSanta();
+  const percent = Math.min(100, (available / total) * 100);
 
   return (
     <div
       role="progressbar"
-      aria-label="Christmas orders left"
+      aria-label="Christmas orders available"
       aria-valuemin={0}
-      aria-valuemax={allocation}
-      aria-valuenow={remaining}
-      aria-valuetext={`${remaining} of ${allocation} orders left`}
+      aria-valuemax={total}
+      aria-valuenow={available}
+      aria-valuetext={`${available} out of ${total} available`}
       className={cn('relative h-2.5 w-full overflow-hidden rounded-full bg-white/15', className)}
     >
       <div
         className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-santa-orange via-santa-glow to-santa-lime transition-[width] duration-700 ease-out"
-        // A sliver stays visible while any are left, so one last order never looks like none.
-        style={{ width: `${remaining > 0 ? Math.max(percent, 2) : 0}%` }}
+        // A sliver stays visible while any are available, so one never looks like none.
+        style={{ width: `${available > 0 ? Math.max(percent, 2) : 0}%` }}
       >
         <span className="animate-santa-sheen absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" />
       </div>
@@ -125,39 +120,29 @@ export function StockBar({ className }: { className?: string }) {
 }
 
 /**
- * The hero's availability card. It leads with what is left; the number
- * paid for joins once there is one, rather than a bare 0 on launch day.
- * Once the deadline has closed the campaign, "12 of 50 left" would offer
- * what can no longer be bought, so the card steps aside for the
- * countdown card's closing message.
+ * The hero's availability card: "23 out of 50 available". Once the
+ * deadline has closed the campaign it would offer what can no longer be
+ * bought, so the card steps aside for the countdown card's closing
+ * message.
  */
 export function AvailabilityCard({ className }: { className?: string }) {
-  const { claimed, remaining, allocation, state } = useSecretSanta();
+  const { available, total, state } = useSecretSanta();
   if (state === 'closed') return null;
   return (
     <div className={cn('rounded-3xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm', className)}>
-      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-santa-lime">
-        {state === 'sold_out' ? `All ${allocation} orders claimed` : `Only ${allocation} Christmas orders`}
-      </p>
+      <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-santa-lime">Only {total} Christmas orders</p>
       <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-        <span className="font-display text-[2.5rem] leading-none tabular-nums text-santa-lime">{remaining}</span>
-        <span className="text-sm font-bold text-santa-cream/80">of {allocation} left</span>
-        {claimed > 0 ? (
-          <span className="ml-auto text-sm font-bold text-santa-glow">{claimed} paid for</span>
-        ) : null}
+        <span className="font-display text-[2.5rem] leading-none tabular-nums text-santa-lime">{available}</span>
+        <span className="text-sm font-bold text-santa-cream/80">out of {total} available</span>
       </p>
       <StockBar className="mt-3" />
     </div>
   );
 }
 
-/**
- * The hero's countdown card. Hidden once all 50 are claimed: a clock
- * running down to a deadline that no longer matters only confuses.
- */
+/** The hero's countdown card. */
 export function CountdownCard({ className }: { className?: string }) {
-  const { state, nowMs } = useSecretSanta();
-  if (state === 'sold_out') return null;
+  const { nowMs } = useSecretSanta();
   // Past the deadline the countdown is a closing message, which carries its own date.
   if (timeLeftUntil(SECRET_SANTA_DEADLINE_MS, nowMs).done) return <Countdown className={className} />;
   return (
@@ -186,7 +171,7 @@ function closesInLabel(left: TimeLeft): string {
  * screen away from the button it is meant to hurry.
  */
 export function HeroUrgency({ className }: { className?: string }) {
-  const { state, nowMs, remaining, allocation } = useSecretSanta();
+  const { state, nowMs, available, total } = useSecretSanta();
   const left = timeLeftUntil(SECRET_SANTA_DEADLINE_MS, nowMs);
   if (state !== 'open' || left.done) return null;
   return (
@@ -195,7 +180,7 @@ export function HeroUrgency({ className }: { className?: string }) {
       <span>
         Closes in {closesInLabel(left)} ·{' '}
         <span className="text-santa-lime">
-          {remaining} of {allocation} left
+          {available} out of {total} available
         </span>
       </span>
     </p>
@@ -204,8 +189,8 @@ export function HeroUrgency({ className }: { className?: string }) {
 
 /**
  * The page's main call to action. While the campaign is open it goes to
- * the checkout; once the 50 are claimed or the deadline passes it becomes
- * a plain statement of that, not a button that leads to a refusal.
+ * the checkout; once the deadline passes it becomes a plain statement of
+ * that, not a button that leads to a refusal.
  */
 export function PreorderLink({
   label = 'Pre-order your gift',
@@ -216,12 +201,12 @@ export function PreorderLink({
   href?: string;
   className?: string;
 }) {
-  const { state, allocation } = useSecretSanta();
+  const { state } = useSecretSanta();
   if (state !== 'open') {
     return (
       <p className={cn(santaPrimaryCta, 'cursor-default bg-santa-charcoal/70 shadow-none hover:translate-y-0 hover:bg-santa-charcoal/70', className)}>
         <Lock aria-hidden="true" />
-        {state === 'sold_out' ? `All ${allocation} orders claimed` : 'Pre-orders closed'}
+        Pre-orders closed
       </p>
     );
   }
@@ -250,7 +235,7 @@ export function DeliveryPromise({ className, withIcon = false }: { className?: s
   );
 }
 
-/** Content that only holds while orders are open, such as how many are left. */
+/** Content that only holds while orders are open, such as what is available. */
 export function WhileOpen({ children }: { children: React.ReactNode }) {
   const { state } = useSecretSanta();
   return state === 'open' ? children : null;
@@ -258,13 +243,11 @@ export function WhileOpen({ children }: { children: React.ReactNode }) {
 
 /** The closing message, said once the campaign stops taking orders. */
 export function ClosedNotice({ className }: { className?: string }) {
-  const { state, allocation } = useSecretSanta();
+  const { state } = useSecretSanta();
   if (state === 'open') return null;
   return (
     <p role="status" className={cn('font-display text-2xl leading-tight text-santa-lime sm:text-3xl', className)}>
-      {state === 'sold_out'
-        ? `All ${allocation} Christmas orders have been claimed.`
-        : 'Secret Santa pre-orders have closed.'}
+      Secret Santa pre-orders have closed.
     </p>
   );
 }
@@ -274,7 +257,7 @@ export function ClosedNotice({ className }: { className?: string }) {
  * has scrolled away, so the next step is always one tap away.
  */
 export function StickyPreorderBar() {
-  const { remaining, allocation, state } = useSecretSanta();
+  const { available, total, state } = useSecretSanta();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -308,7 +291,7 @@ export function StickyPreorderBar() {
     >
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-sm leading-tight text-santa-cream">
-          <span className="font-display text-lg text-santa-lime">{remaining}</span> of {allocation} left
+          <span className="font-display text-lg text-santa-lime">{available}</span> out of {total} available
           <span className="block text-xs text-santa-cream/70">Closes 21 Dec, 2 PM</span>
         </p>
         <Link href={CHECKOUT_PATH} tabIndex={visible ? 0 : -1} className={cn(santaPrimaryCta, 'min-h-11 px-5 text-sm')}>
@@ -326,7 +309,7 @@ export function BoxCtaLink({ href, label, active, className }: { href: string; l
   if (state !== 'open' || !active) {
     return (
       <p className={cn('rounded-full bg-santa-charcoal/10 px-6 py-3 text-center text-sm font-bold uppercase tracking-wide opacity-80', className)}>
-        {state === 'open' ? 'Not available right now' : state === 'sold_out' ? 'All orders claimed' : 'Pre-orders closed'}
+        {state === 'open' ? 'Not available right now' : 'Pre-orders closed'}
       </p>
     );
   }

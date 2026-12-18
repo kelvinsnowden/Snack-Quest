@@ -5,6 +5,8 @@ import {
   UnknownFeatureFlagError,
 } from '@/services/featureFlagService';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 interface SetFlagBody {
   key?: unknown;
@@ -66,6 +68,7 @@ export async function PATCH(request: Request): Promise<Response> {
       after: { enabled: body.enabled },
     });
 
+    invalidateCachedReads(CACHE_TAGS.featureFlags);
     return Response.json({ flag });
   } catch (error) {
     if (error instanceof UnknownFeatureFlagError) {

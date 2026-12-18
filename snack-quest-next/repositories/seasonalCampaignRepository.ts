@@ -4,33 +4,29 @@ import { FieldValue, type DocumentReference, type Transaction } from 'firebase-a
 import { adminFirestore } from '@/lib/firebase/admin';
 
 /**
- * The allocation ledger of a limited seasonal campaign (§ Christmas
- * pre-order campaign), one document per campaign.
+ * The sales ledger of a seasonal campaign (§ Christmas pre-order
+ * campaign), one document per campaign, read by Admin only.
  *
- * One document on purpose. Every decision that could push the campaign
- * past its allocation (a checkout taking a place, a payment turning a
- * place into an order) reads and writes this same document inside a
- * Firestore transaction, so two of them can never both see the 50th
- * place as free. Firestore serialises transactions on a document; a
- * count spread over many documents would need a query to be serialised
- * the same way, and that is the part that is easy to get subtly wrong.
+ * It decides nothing. The public page shows a fixed availability
+ * (`SECRET_SANTA_AVAILABILITY`), never this document, and no count here
+ * can refuse an order: the campaign has no sold-out, only a deadline.
+ * What it keeps is the record Admin's Secret Santa page shows.
  *
  * Two maps, both small by construction:
  *
- * - `paid`, keyed by checkout snapshot id: one entry per paid order. The
- *   claimed count is its size, nothing else, so a payment can only ever
- *   add exactly one, and a second success signal for the same checkout
- *   finds its entry already there and adds nothing.
- * - `holds`, keyed by the paying phone number: places held by checkouts
- *   waiting on an M-Pesa prompt. They are never shown as claimed. A
- *   failed or cancelled payment removes its hold at once; one nobody
- *   answers lapses at `expiresAtMs`. Lapsed holds are dropped on every
- *   write, so the map only ever holds live checkouts.
+ * - `paid`, keyed by checkout snapshot id: one entry per paid order,
+ *   written in the same transaction that creates the order, so a second
+ *   success signal for the same checkout finds its entry already there
+ *   and adds nothing.
+ * - `holds`, keyed by the paying phone number: checkouts waiting on an
+ *   M-Pesa prompt, which Admin lists as "paying right now". A failed or
+ *   cancelled payment removes its hold at once; one nobody answers lapses
+ *   at `expiresAtMs`. Lapsed holds are dropped on every write, so the map
+ *   only ever holds live checkouts.
  *
  * And one number: `soldElsewhere`, boxes the owner sold and was paid for
  * outside the website (WhatsApp, Instagram, in person) and recorded in
- * Admin. They come out of the same allocation, so the claimed count is
- * `paid` plus `soldElsewhere`, and every check below uses that sum.
+ * Admin.
  */
 
 const COLLECTION = 'seasonalCampaigns';
@@ -61,35 +57,21 @@ export interface SeasonalCampaignLedger {
   soldElsewhere: number;
   soldElsewhereUpdatedAtMs: number | null;
   soldElsewhereUpdatedBy: string | null;
-  /** `paidCount + soldElsewhere`: the places actually taken. */
-  claimedCount: number;
+  /** `paidCount + soldElsewhere`: every box sold so far. */
+  totalSold: number;
 }
 
 export interface CampaignLimits {
-  allocation: number;
   deadlineMs: number;
   holdMs: number;
 }
 
-export type SoldElsewhereResult =
-  | { saved: true; ledger: SeasonalCampaignLedger }
-  /** More than the places not already paid for on the website. */
-  | { saved: false; reason: 'over_allocation'; max: number };
-
-export type HoldResult =
-  | { held: true; paidCount: number }
-  | {
-      held: false;
-      /**
-       * `closed`: past the deadline. `sold_out`: every place is paid for.
-       * `busy`: the remaining places are held by checkouts still waiting
-       * on M-Pesa, any of which may yet fail and free its place.
-       * `contended`: so many checkouts arrived at the same instant that
-       * this one could not get its turn; nothing was decided against it.
-       */
-      reason: 'closed' | 'sold_out' | 'busy' | 'contended';
-      paidCount: number;
-    };
+/**
+ * `closed` is the only refusal: past the deadline. No count refuses a
+ * checkout, and a hold that loses a race for the ledger is let through
+ * unrecorded rather than turning a customer away.
+ */
+export type HoldResult = { held: true } | { held: false; reason: 'closed' };
 
 function ledgerRef(campaignId: string): DocumentReference {
   return adminFirestore.collection(COLLECTION).doc(campaignId);
@@ -112,7 +94,7 @@ function readLedger(campaignId: string, data: FirebaseFirestore.DocumentData | u
     soldElsewhere,
     soldElsewhereUpdatedAtMs: typeof data?.soldElsewhereUpdatedAtMs === 'number' ? data.soldElsewhereUpdatedAtMs : null,
     soldElsewhereUpdatedBy: typeof data?.soldElsewhereUpdatedBy === 'string' ? data.soldElsewhereUpdatedBy : null,
-    claimedCount: paidCount + soldElsewhere,
+    totalSold: paidCount + soldElsewhere,
   };
 }
 
@@ -149,13 +131,12 @@ class SeasonalCampaignRepository {
   }
 
   /**
-   * Takes, or renews, the place a checkout needs before an M-Pesa prompt
-   * is sent. Refused when the deadline has passed, when every place is
-   * claimed, or when claimed places and other live checkouts already fill
-   * the allocation.
+   * Notes a checkout about to send an M-Pesa prompt, for Admin's "paying
+   * right now". Refused only once the deadline has passed: no count of
+   * sales or other checkouts ever turns a customer away.
    *
-   * A phone that already holds a place renews its own hold rather than
-   * taking a second one, so retrying a failed prompt never counts twice.
+   * A phone that is already listed renews its own entry rather than
+   * adding a second one, so retrying a failed prompt never counts twice.
    */
   async acquireHold(
     campaignId: string,
@@ -163,47 +144,24 @@ class SeasonalCampaignRepository {
     limits: CampaignLimits,
     nowMs: number = Date.now(),
   ): Promise<HoldResult> {
+    if (nowMs >= limits.deadlineMs) {
+      return { held: false, reason: 'closed' };
+    }
     const ref = ledgerRef(campaignId);
     try {
-      return await this.acquireHoldOnce(ref, campaignId, holderKey, limits, nowMs);
+      await adminFirestore.runTransaction(async (tx) => {
+        const ledger = readLedger(campaignId, (await tx.get(ref)).data());
+        const holds = liveHolds(ledger.holds, nowMs);
+        holds[holderKey] = { heldAtMs: nowMs, expiresAtMs: nowMs + limits.holdMs };
+        writeLedger(tx, ref, { ...ledger, holds });
+      }, { maxAttempts: 10 });
     } catch (error) {
-      // Firestore's ABORTED after its own retries: too many checkouts
-      // on this one document at once. An honest "try again", never an
-      // error page, and never a place taken.
-      if ((error as { code?: number }).code === ABORTED) {
-        const ledger = await this.getLedger(campaignId);
-        return { held: false, reason: 'contended', paidCount: ledger.paidCount };
-      }
-      throw error;
+      // Firestore's ABORTED after its own retries: too many checkouts on
+      // this one document at once. The entry is only bookkeeping, so the
+      // checkout goes ahead without it rather than being refused.
+      if ((error as { code?: number }).code !== ABORTED) throw error;
     }
-  }
-
-  private acquireHoldOnce(
-    ref: DocumentReference,
-    campaignId: string,
-    holderKey: string,
-    limits: CampaignLimits,
-    nowMs: number,
-  ): Promise<HoldResult> {
-    return adminFirestore.runTransaction(async (tx) => {
-      const ledger = readLedger(campaignId, (await tx.get(ref)).data());
-      const holds = liveHolds(ledger.holds, nowMs);
-
-      if (nowMs >= limits.deadlineMs) {
-        return { held: false, reason: 'closed', paidCount: ledger.paidCount };
-      }
-      if (ledger.claimedCount >= limits.allocation) {
-        return { held: false, reason: 'sold_out', paidCount: ledger.paidCount };
-      }
-      const othersHolding = Object.keys(holds).filter((key) => key !== holderKey).length;
-      if (ledger.claimedCount + othersHolding >= limits.allocation) {
-        return { held: false, reason: 'busy', paidCount: ledger.paidCount };
-      }
-
-      holds[holderKey] = { heldAtMs: nowMs, expiresAtMs: nowMs + limits.holdMs };
-      writeLedger(tx, ref, { ...ledger, holds });
-      return { held: true, paidCount: ledger.paidCount } as const;
-    }, { maxAttempts: 10 });
+    return { held: true };
   }
 
   /** Gives a held place back, for a payment that failed, was cancelled or never went out. */
@@ -224,40 +182,30 @@ class SeasonalCampaignRepository {
    * Records how many paid boxes were sold outside the website. Replaces
    * the number rather than adding to it, so typing the same total twice
    * never counts twice, and a mistake is fixed by typing the right one.
-   *
-   * At most the places not already paid for on the website: a box sold
-   * on WhatsApp cannot take a place a website customer has paid for.
-   * Live checkouts are not protected the same way, because the sales
-   * being recorded have already happened; a held checkout that then pays
-   * is flagged as oversold, like one whose hold lapsed.
+   * Any whole number: the campaign has no cap to keep it under.
    */
   async setSoldElsewhere(
     campaignId: string,
     count: number,
-    limits: Pick<CampaignLimits, 'allocation'>,
     actorId: string,
     nowMs: number = Date.now(),
-  ): Promise<SoldElsewhereResult> {
+  ): Promise<SeasonalCampaignLedger> {
     if (!Number.isInteger(count) || count < 0) {
       throw new RangeError('The number sold elsewhere must be a whole number, 0 or more.');
     }
     const ref = ledgerRef(campaignId);
     return adminFirestore.runTransaction(async (tx) => {
       const ledger = readLedger(campaignId, (await tx.get(ref)).data());
-      const max = Math.max(0, limits.allocation - ledger.paidCount);
-      if (count > max) {
-        return { saved: false, reason: 'over_allocation', max } as const;
-      }
       const next: SeasonalCampaignLedger = {
         ...ledger,
         holds: liveHolds(ledger.holds, nowMs),
         soldElsewhere: count,
         soldElsewhereUpdatedAtMs: nowMs,
         soldElsewhereUpdatedBy: actorId,
-        claimedCount: ledger.paidCount + count,
+        totalSold: ledger.paidCount + count,
       };
       writeLedger(tx, ref, next);
-      return { saved: true, ledger: next } as const;
+      return next;
     });
   }
 }
@@ -276,28 +224,21 @@ export async function readCampaignForPaidInTransaction(
 }
 
 /**
- * The write half: one paid order becomes exactly one claimed place, in
- * the same transaction that creates the order, so the count and the
- * orders cannot disagree.
- *
- * `oversold` is true only when every place was already claimed when
- * this payment arrived (its hold lapsed and someone else took the place,
- * or boxes sold elsewhere were recorded while it was paying). The money
- * is real and the order is kept; the flag is there so a person is told
- * to honour or refund it.
+ * The write half: one paid order is recorded exactly once, in the same
+ * transaction that creates the order, so Admin's count and the orders
+ * cannot disagree. Every payment counts; there is no allocation for one
+ * to exceed.
  */
 export function recordPaidInTransaction(
   tx: Transaction,
   read: PendingCampaignRead,
   entry: { snapshotId: string; orderId: string; packageId: string; holderKey: string },
-  limits: Pick<CampaignLimits, 'allocation'>,
   nowMs: number = Date.now(),
-): { counted: boolean; oversold: boolean; paidCount: number; claimedCount: number } {
+): { counted: boolean; paidCount: number; totalSold: number } {
   const { ledger, ref } = read;
   if (entry.snapshotId in ledger.paid) {
-    return { counted: false, oversold: false, paidCount: ledger.paidCount, claimedCount: ledger.claimedCount };
+    return { counted: false, paidCount: ledger.paidCount, totalSold: ledger.totalSold };
   }
-  const oversold = ledger.claimedCount >= limits.allocation;
   const holds = liveHolds(ledger.holds, nowMs);
   delete holds[entry.holderKey];
   const paid = {
@@ -311,7 +252,7 @@ export function recordPaidInTransaction(
   };
   writeLedger(tx, ref, { ...ledger, paid, holds });
   const paidCount = Object.keys(paid).length;
-  return { counted: true, oversold, paidCount, claimedCount: paidCount + ledger.soldElsewhere };
+  return { counted: true, paidCount, totalSold: paidCount + ledger.soldElsewhere };
 }
 
 export const seasonalCampaignRepository = new SeasonalCampaignRepository();

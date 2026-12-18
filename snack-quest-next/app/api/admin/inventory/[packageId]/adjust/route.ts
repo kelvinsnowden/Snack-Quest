@@ -7,6 +7,8 @@ import {
 } from '@/repositories/packageRepository';
 import type { InventoryMovementReason } from '@/types';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 const VALID_REASONS: InventoryMovementReason[] = [
   'restock',
@@ -79,6 +81,7 @@ export async function POST(
       session.uid,
       note,
     );
+    invalidateCachedReads(CACHE_TAGS.packages);
     return Response.json({ resultingStockCount });
   } catch (error) {
     if (error instanceof PackageNotFoundError) {

@@ -7,11 +7,12 @@ import { SECRET_SANTA_CAMPAIGN_ID } from '@/lib/campaigns/secretSanta';
 import { secretSantaService } from '@/services/secretSantaService';
 
 /**
- * The Secret Santa counts behind the landing page, and the number of
- * paid boxes sold outside the website (§ Christmas pre-order campaign).
+ * What Secret Santa has sold, and the number of paid boxes sold outside
+ * the website (§ Christmas pre-order campaign). A record for Admin: the
+ * public page shows a fixed availability and never reads this.
  *
  * Only staff of the business the campaign sells for: the campaign has a
- * single allocation, so another tenant's staff must not move it.
+ * single sales record, so another tenant's staff must not change it.
  */
 function otherBusiness(session: StaffSession): Response | null {
   return session.businessId === getCurrentBusinessId()
@@ -52,19 +53,7 @@ export async function PATCH(request: Request): Promise<Response> {
   }
 
   const before = await secretSantaService.getSalesSummary();
-  const result = await secretSantaService.setSoldElsewhere(count, session.uid);
-  if (!result.saved) {
-    return Response.json(
-      {
-        error:
-          result.max === 0
-            ? 'Every place is already paid for on the website, so there is no room to record more.'
-            : `That is more than the places left. Website customers have paid for ${before.paidOnWebsite}, so at most ${result.max} can have sold elsewhere.`,
-        max: result.max,
-      },
-      { status: 409 },
-    );
-  }
+  const summary = await secretSantaService.setSoldElsewhere(count, session.uid);
 
   await recordAuditLog(request, {
     businessId: session.businessId,
@@ -76,5 +65,5 @@ export async function PATCH(request: Request): Promise<Response> {
     after: { soldElsewhere: count },
   });
 
-  return Response.json({ summary: result.summary });
+  return Response.json({ summary });
 }

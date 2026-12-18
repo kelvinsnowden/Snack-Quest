@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { revalidateTag } from 'next/cache';
 
 const { getSettingsMock, updateSettingsMock, verifyStaffSessionFromRequestMock } = vi.hoisted(() => ({
   getSettingsMock: vi.fn(),
@@ -29,6 +30,11 @@ import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { BusinessNotFoundError, BusinessSettingsValidationError } from '@/services/businessSettingsService';
 
 const STAFF_SESSION = { uid: 'staff-1', email: 'staff@example.com', displayName: 'Staff', roles: ['admin'], businessId: 'biz-1' };
+
+// The data cache's `revalidateTag` is a spy (tests/setup/nextCache.ts): clear it between tests.
+beforeEach(() => {
+  vi.mocked(revalidateTag).mockClear();
+});
 
 const BUSINESS = {
   name: 'Snack Quest',
@@ -103,6 +109,8 @@ describe('PATCH /api/admin/settings', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.business.name).toBe('Snack Quest KE');
+    // Every public page reads the business through a cache.
+    expect(revalidateTag).toHaveBeenCalledWith('business', { expire: 0 });
     expect(updateSettingsMock).toHaveBeenCalledWith('biz-1', { name: 'Snack Quest KE' }, 'staff-1');
     expect(recordAuditLog).toHaveBeenCalledWith(
       expect.any(Request),
@@ -116,6 +124,7 @@ describe('PATCH /api/admin/settings', () => {
 
     const response = await settingsPatchRoute(patchRequest({ name: '  ' }));
     expect(response.status).toBe(400);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it('ignores fields that are not in the editable allowlist', async () => {

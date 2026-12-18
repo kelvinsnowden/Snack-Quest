@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { unstable_cache } from 'next/cache';
 import { reviewService, type PublishedReviewSummary } from '@/services/reviewService';
+import { CACHE_TAGS, PUBLIC_DATA_REVALIDATE_SECONDS } from '@/lib/cache/tags';
 
 /**
  * The published reviews the public site renders, cached across
@@ -27,7 +28,7 @@ import { reviewService, type PublishedReviewSummary } from '@/services/reviewSer
  * layer that removes the round trip from the next visitor's render
  * entirely.
  *
- * Five minutes, and tagged, so the wait is not how a newly published
+ * An hour, and tagged, so the wait is not how a newly published
  * review reaches the site — the admin moderation route calls
  * `revalidateTag('reviews')` and it appears at once. The TTL is the
  * backstop for anything that changes reviews without going through
@@ -36,19 +37,16 @@ import { reviewService, type PublishedReviewSummary } from '@/services/reviewSer
  * Safe to cache as-is because `PublishedReviewSummary` is already
  * plain: `toPublicReview` converts Firestore Timestamps to ISO
  * strings before this ever sees them. The FAQ and snack queries on
- * the same page are deliberately NOT cached here — those return raw
- * documents whose Timestamps do not survive the cache boundary, and
- * projecting them would mean changing what their components accept.
+ * the same page are cached in `cachedCatalog.ts`, through a codec that
+ * keeps their Timestamps intact.
  */
-export const REVIEWS_CACHE_TAG = 'reviews';
-
-const CACHE_TTL_SECONDS = 300;
+export const REVIEWS_CACHE_TAG = CACHE_TAGS.reviews;
 
 const loadPublished = unstable_cache(
   async (businessId: string, limit: number): Promise<PublishedReviewSummary> =>
     reviewService.listPublished(businessId, limit),
   ['marketing-published-reviews'],
-  { revalidate: CACHE_TTL_SECONDS, tags: [REVIEWS_CACHE_TAG] },
+  { revalidate: PUBLIC_DATA_REVALIDATE_SECONDS, tags: [REVIEWS_CACHE_TAG] },
 );
 
 /**

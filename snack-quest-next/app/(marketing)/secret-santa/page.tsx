@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
 import { buildPageMetadata } from '@/lib/seo/pageMetadata';
 import { secretSantaService } from '@/services/secretSantaService';
+import { getSecretSantaBoxes } from '@/lib/marketing/cachedCatalog';
 import { SecretSantaStatusProvider } from '@/components/marketing/secret-santa/SecretSantaStatusProvider';
 import { StickyPreorderBar } from '@/components/marketing/secret-santa/live';
 import { BoxShowcase, CustomerWall, FinalCall, Hero } from '@/components/marketing/secret-santa/sections';
@@ -16,9 +17,11 @@ export const metadata: Metadata = buildPageMetadata({
 /**
  * Snack Quest Secret Santa 2026 (§ Christmas pre-order campaign).
  *
- * Rendered per request, like every marketing page, so the counter and the
- * open/closed state are right on first paint; the page then keeps them
- * live by polling `GET /api/campaigns/secret-santa`.
+ * A page view reads nothing from Firestore: the boxes come from the data
+ * cache, and the availability is the fixed `SECRET_SANTA_AVAILABILITY`.
+ * Rendered per request, like every marketing page, so the open/closed
+ * state is right on first paint; the page's own clock closes it at the
+ * deadline after that.
  */
 export default async function SecretSantaPage({
   searchParams,
@@ -26,11 +29,8 @@ export default async function SecretSantaPage({
   searchParams: Promise<{ from?: string }>;
 }) {
   const businessId = getCurrentBusinessId();
-  const [{ from }, boxes, status] = await Promise.all([
-    searchParams,
-    secretSantaService.ensureBoxes(businessId),
-    secretSantaService.getStatus(),
-  ]);
+  const [{ from }, boxes] = await Promise.all([searchParams, getSecretSantaBoxes(businessId)]);
+  const status = secretSantaService.getStatus();
 
   return (
     <SecretSantaStatusProvider initial={status}>

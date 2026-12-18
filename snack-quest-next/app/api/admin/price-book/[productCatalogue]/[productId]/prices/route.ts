@@ -3,6 +3,8 @@ import { hasPermission, hasAnyPermission, forbiddenForPermission, type Permissio
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { priceBookService, PriceBookValidationError, PriceBookProductNotFoundError } from '@/services/priceBookService';
 import { PRODUCT_PRICE_TYPES, type ProductPriceType } from '@/types';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 type Catalogue = 'package' | 'snackItem';
 const isCatalogue = (value: string): value is Catalogue => value === 'package' || value === 'snackItem';
@@ -86,6 +88,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
       before: { priceType, amountKes: result.previousKes },
       after: { priceType, amountKes: body.amountKes, reason: body.reason.trim() },
     });
+    // A snack's landed cost is also kept on the snack itself, which the public pages read.
+    if (productCatalogue === 'snackItem') invalidateCachedReads(CACHE_TAGS.snackItems);
     return Response.json({ priceId: result.priceId }, { status: 201 });
   } catch (error) {
     if (error instanceof PriceBookValidationError) return Response.json({ error: error.message }, { status: 400 });

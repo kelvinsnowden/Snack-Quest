@@ -15,7 +15,7 @@ const key = (route: { method: string; path: string }) => `${route.method} ${rout
 /** Deliberately public, and why. */
 const PUBLIC: Record<string, string> = {
   'POST /api/analytics/event': 'anonymous page analytics',
-  'GET /api/campaigns/secret-santa': 'Secret Santa counter: places claimed and remaining, counts only',
+  'GET /api/campaigns/secret-santa': 'Secret Santa availability: the fixed figure shown on the page and the deadline, nothing per customer',
   'GET /api/checkout/web/[sessionId]': 'the unguessable checkout session id is the bearer',
   'GET /api/creator/referral-code': 'checks whether a referral code is free',
   'GET /api/internal/latency-probe': 'preview deployments only (404 in production), behind Vercel Authentication; returns timings only',

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { revalidateTag } from 'next/cache';
 
 const { createMock, updateMock, findByIdMock, softDeleteMock, verifyStaffSessionFromRequestMock } = vi.hoisted(() => ({
   createMock: vi.fn(),
@@ -32,6 +33,11 @@ import { PATCH as patchRoute, DELETE as deleteRoute } from '@/app/api/admin/faqs
 
 const STAFF_SESSION = { uid: 'staff-1', email: 'staff@example.com', displayName: 'Staff', roles: ['admin'], businessId: 'biz-1' };
 
+// The data cache's `revalidateTag` is a spy (tests/setup/nextCache.ts): clear it between tests.
+beforeEach(() => {
+  vi.mocked(revalidateTag).mockClear();
+});
+
 function jsonRequest(method: string, url: string, body?: unknown): Request {
   return new Request(url, {
     method,
@@ -54,6 +60,7 @@ describe('POST /api/admin/faqs', () => {
     verifyStaffSessionFromRequestMock.mockResolvedValue(STAFF_SESSION);
     const response = await createRoute(jsonRequest('POST', 'http://localhost/api/admin/faqs', { answer: 'A' }));
     expect(response.status).toBe(400);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it('400s a missing answer', async () => {
@@ -73,6 +80,8 @@ describe('POST /api/admin/faqs', () => {
     expect(response.status).toBe(201);
     const body = await response.json();
     expect(body.faqId).toBe('faq-1');
+    // The public FAQ list is cached: the new answer must show at once.
+    expect(revalidateTag).toHaveBeenCalledWith('faqs', { expire: 0 });
     expect(createMock).toHaveBeenCalledWith(
       { businessId: 'biz-1', question: 'How do I pay?', answer: 'By M-Pesa.', isActive: true },
       'staff-1',
@@ -122,6 +131,7 @@ describe('PATCH /api/admin/faqs/[faqId]', () => {
 
     expect(response.status).toBe(200);
     expect(updateMock).toHaveBeenCalledWith('faq-1', { isActive: false }, 'staff-1');
+    expect(revalidateTag).toHaveBeenCalledWith('faqs', { expire: 0 });
   });
 });
 
@@ -156,5 +166,6 @@ describe('DELETE /api/admin/faqs/[faqId]', () => {
 
     expect(response.status).toBe(200);
     expect(softDeleteMock).toHaveBeenCalledWith('faq-1', 'staff-1');
+    expect(revalidateTag).toHaveBeenCalledWith('faqs', { expire: 0 });
   });
 });

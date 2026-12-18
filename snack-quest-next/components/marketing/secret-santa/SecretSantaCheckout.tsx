@@ -99,7 +99,7 @@ export function SecretSantaCheckout({
   initialBox: SecretSantaBoxKey | null;
 }) {
   const router = useRouter();
-  const { state, remaining, allocation, nowMs } = useSecretSanta();
+  const { state, available, total: shownTotal, nowMs } = useSecretSanta();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const [step, setStep] = useState<Step>(initialBox ? 1 : 0);
@@ -256,13 +256,9 @@ export function SecretSantaCheckout({
     return (
       <div className="rounded-[2rem] bg-santa-night p-8 text-center text-santa-cream shadow-santa-card">
         <Lock aria-hidden="true" className="mx-auto size-10 text-santa-lime" />
-        <h1 className="mt-4 font-display text-3xl uppercase">
-          {state === 'sold_out' ? `All ${allocation} Christmas orders have been claimed.` : 'Secret Santa pre-orders have closed.'}
-        </h1>
+        <h1 className="mt-4 font-display text-3xl uppercase">Secret Santa pre-orders have closed.</h1>
         <p className="mt-3 text-santa-cream/80">
-          {state === 'sold_out'
-            ? 'Thank you for the love this Christmas.'
-            : `Pre-orders closed ${SECRET_SANTA_DEADLINE_LABEL}. Thank you for the love this Christmas.`}
+          Pre-orders closed {SECRET_SANTA_DEADLINE_LABEL}. Thank you for the love this Christmas.
         </p>
         <Link href="/boxes" className={cn(santaPrimaryCta, 'mt-6')}>
           See our other boxes
@@ -674,8 +670,8 @@ export function SecretSantaCheckout({
               )}
             </button>
             <p className="text-center text-sm text-santa-charcoal/65">
-              An M-Pesa prompt goes to {phone.trim() || 'your phone'}. Your place among the {allocation} is confirmed
-              once the payment goes through. {remaining} left right now.
+              An M-Pesa prompt goes to {phone.trim() || 'your phone'}. Your box is confirmed once the payment goes
+              through. {available} out of {shownTotal} available right now.
             </p>
           </div>
         ) : null}

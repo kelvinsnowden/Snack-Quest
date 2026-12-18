@@ -8,6 +8,8 @@ import {
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import type { Package } from '@/types';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 interface UpdateProductBody {
   name?: unknown;
@@ -224,6 +226,7 @@ export async function PATCH(
       before: existing as unknown as Record<string, unknown>,
       after: updated as unknown as Record<string, unknown>,
     });
+    invalidateCachedReads(CACHE_TAGS.packages);
     return Response.json({ product: updated });
   } catch (error) {
     return Response.json(

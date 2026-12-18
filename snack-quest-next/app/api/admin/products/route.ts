@@ -3,6 +3,8 @@ import { productService } from '@/services/productService';
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import type { Package } from '@/types';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 interface CreateProductBody {
   name?: unknown;
@@ -184,5 +186,6 @@ export async function POST(request: Request): Promise<Response> {
     after: productInput,
   });
 
+  invalidateCachedReads(CACHE_TAGS.packages);
   return Response.json({ packageId }, { status: 201 });
 }

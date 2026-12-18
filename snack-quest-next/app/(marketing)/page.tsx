@@ -2,9 +2,6 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
 import { getCurrentBusiness } from '@/lib/business/currentBusiness';
-import { packageRepository } from '@/repositories/packageRepository';
-import { snackItemRepository } from '@/repositories/snackItemRepository';
-import { faqRepository } from '@/repositories/faqRepository';
 import { getPublishedReviews } from '@/lib/marketing/publishedReviews';
 import { buildPageMetadata } from '@/lib/seo/pageMetadata';
 import { HomeHero } from '@/components/marketing/home/HomeHero';
@@ -19,6 +16,7 @@ import { ReviewsSection } from '@/components/marketing/home/ReviewsSection';
 import { MobileStickyBar } from '@/components/marketing/home/MobileStickyBar';
 import { FloatingWhatsAppBubble } from '@/components/marketing/home/FloatingWhatsAppBubble';
 import { HomeBodyFallback } from '@/components/marketing/home/HomeBodyFallback';
+import { getActiveFaqs, getActivePackages, getSnacksWithImages } from '@/lib/marketing/cachedCatalog';
 
 export const metadata: Metadata = buildPageMetadata({
   // No brand name here: the root layout's title template already
@@ -99,12 +97,12 @@ async function HomeBody() {
   const businessId = getCurrentBusinessId();
   const [business, packages, faqs, reviews, snacks] = await Promise.all([
     getCurrentBusiness(),
-    packageRepository.listActive(businessId),
+    getActivePackages(businessId),
     // The whole homepage must never 500 because the FAQ section's own
     // query failed (e.g. a missing Firestore index) — worst case the
     // section just doesn't render, same as when there are genuinely
     // no FAQs yet.
-    faqRepository.listActive(businessId).catch(() => []),
+    getActiveFaqs(businessId).catch(() => []),
     // Same reasoning, and the same shape a genuinely empty result
     // takes — `ReviewsSection` renders nothing for an empty list, so a
     // failed query degrades to exactly "no reviews yet" rather than a
@@ -114,7 +112,7 @@ async function HomeBody() {
     // Same reasoning again: a failed snack query degrades the
     // "What's inside" section back to the single flat-lay rather than
     // breaking the homepage.
-    snackItemRepository.listWithImages(businessId).catch(() => []),
+    getSnacksWithImages(businessId).catch(() => []),
   ]);
   const featured = packages.slice(0, 3);
   const homepageContent = business?.homepageContent;

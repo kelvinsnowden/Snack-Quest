@@ -1,22 +1,30 @@
-import { secretSantaService } from '@/services/secretSantaService';
+import { secretSantaStatus } from '@/lib/campaigns/secretSanta';
 
 /**
- * `GET /api/campaigns/secret-santa` (§ Christmas pre-order campaign): how
- * many of the 50 Secret Santa places are paid for, how many remain, and
- * whether the campaign still takes orders. What the landing page polls so
- * its counter moves when someone else's payment lands.
+ * `GET /api/campaigns/secret-santa` (§ Christmas pre-order campaign): the
+ * availability the Secret Santa page shows ("23 out of 50 available") and
+ * whether the campaign still takes orders.
  *
- * Public by design. It carries counts only, no names, phones or orders,
- * and "claimed" is paid boxes and nothing else (paid on the website, or
- * sold and paid for elsewhere and recorded in Admin): a checkout still
- * waiting on M-Pesa holds a place but is never shown as claimed.
+ * Reads nothing. The figures are the fixed `SECRET_SANTA_AVAILABILITY`,
+ * not a count of orders, and the state only turns at the deadline, so
+ * the answer is the same for everyone and safe to cache at the edge.
  *
- * Cached at the edge for a few seconds so a busy page is a handful of
- * database reads a minute, not one per visitor per poll.
+ * `allocation`, `claimed` and `remaining` repeat the same fixed figures
+ * in the shape pages opened before this change still poll for, so a tab
+ * left open across the deploy keeps showing "23 of 50" instead of a
+ * blank. Nothing current reads them.
  */
+// `async` though nothing is awaited: the security audit's route inventory
+// (lib/audit/routeInventory.ts) finds handlers by `export async function`.
 export async function GET(): Promise<Response> {
-  const status = await secretSantaService.getStatus();
-  return Response.json(status, {
-    headers: { 'Cache-Control': 'public, max-age=0, s-maxage=5, stale-while-revalidate=25' },
-  });
+  const status = secretSantaStatus(Date.now());
+  return Response.json(
+    {
+      ...status,
+      allocation: status.total,
+      remaining: status.available,
+      claimed: status.total - status.available,
+    },
+    { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' } },
+  );
 }

@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { revalidateTag } from 'next/cache';
 
 const { createProductMock, updateProductMock, findByIdMock, verifyStaffSessionFromRequestMock } = vi.hoisted(() => ({
   createProductMock: vi.fn(),
@@ -30,6 +31,11 @@ import { PATCH as updateRoute } from '@/app/api/admin/products/[packageId]/route
  */
 
 const STAFF_SESSION = { uid: 'staff-1', email: 'staff@example.com', displayName: 'Staff', roles: ['admin'], businessId: 'biz-1' };
+
+// The data cache's `revalidateTag` is a spy (tests/setup/nextCache.ts): clear it between tests.
+beforeEach(() => {
+  vi.mocked(revalidateTag).mockClear();
+});
 
 function jsonRequest(url: string, body: unknown): Request {
   return new Request(url, {
@@ -63,6 +69,7 @@ describe('POST /api/admin/products', () => {
       jsonRequest('http://localhost/api/admin/products', { name: 'Box', description: 'd', priceKes: 0 }),
     );
     expect(response.status).toBe(400);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it('creates a product scoped to the session businessId, omitting stockCount when untracked', async () => {
@@ -80,6 +87,8 @@ describe('POST /api/admin/products', () => {
     expect(response.status).toBe(201);
     const body = await response.json();
     expect(body.packageId).toBe('pkg-1');
+    // The public box list is cached: a new box must show at once.
+    expect(revalidateTag).toHaveBeenCalledWith('packages', { expire: 0 });
     expect(createProductMock).toHaveBeenCalledWith(
       expect.objectContaining({ businessId: 'biz-1', name: 'Deluxe Box', priceKes: 3500, isActive: true, imageUrl: null }),
       'staff-1',
@@ -255,6 +264,7 @@ describe('PATCH /api/admin/products/[packageId]', () => {
 
     expect(response.status).toBe(200);
     expect(updateProductMock).toHaveBeenCalledWith('biz-1', 'pkg-1', { isActive: false }, 'staff-1');
+    expect(revalidateTag).toHaveBeenCalledWith('packages', { expire: 0 });
   });
 
   it('400s an empty snackCountLabel', async () => {

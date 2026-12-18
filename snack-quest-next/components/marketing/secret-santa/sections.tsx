@@ -3,7 +3,7 @@ import Image, { getImageProps } from 'next/image';
 import { ArrowDown, Gift, PenLine, Smartphone, Smile } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
-  SECRET_SANTA_ALLOCATION,
+  SECRET_SANTA_AVAILABILITY,
   SECRET_SANTA_CHECKOUT_PATH as CHECKOUT_PATH,
   formatKsh,
 } from '@/lib/campaigns/secretSanta';
@@ -184,7 +184,7 @@ export function CustomerWall() {
             Our Secret Santa Snack Boxes are available for PRE-ORDER, but here’s the catch…
           </p>
           <p className={displayTitle('mt-4 text-balance text-[1.75rem] text-santa-orange sm:text-[2.25rem]')}>
-            We can only fulfil {SECRET_SANTA_ALLOCATION} orders!
+            We can only fulfil {SECRET_SANTA_AVAILABILITY.total} orders!
           </p>
           <p className="mt-4 text-lg leading-relaxed text-santa-cream/85">
             Don’t wait until the last minute. <strong className="text-santa-cream">Book yours NOW</strong> and secure
@@ -385,7 +385,7 @@ export function FinalCall() {
         </div>
         <WhileOpen>
           <p className="mt-6 text-base font-bold text-santa-night">
-            <LiveFigure figure="remaining" /> of {SECRET_SANTA_ALLOCATION} orders left · Closes 21 December, 2:00 PM EAT
+            <LiveFigure figure="available" /> out of <LiveFigure figure="total" /> available · Closes 21 December, 2:00 PM EAT
           </p>
         </WhileOpen>
         <p className="mt-8 font-display text-2xl uppercase tracking-wide text-white">The world in every bite.</p>

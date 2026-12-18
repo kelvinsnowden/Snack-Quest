@@ -1,11 +1,7 @@
 import type { Metadata } from 'next';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
 import { getCurrentBusiness } from '@/lib/business/currentBusiness';
-import { packageRepository } from '@/repositories/packageRepository';
-import { snackItemRepository } from '@/repositories/snackItemRepository';
-import { productService } from '@/services/productService';
-import { faqRepository } from '@/repositories/faqRepository';
-import { reviewService } from '@/services/reviewService';
+import { getPublishedReviews } from '@/lib/marketing/publishedReviews';
 import { buildPageMetadata } from '@/lib/seo/pageMetadata';
 import { HomeHero } from '@/components/marketing/home/HomeHero';
 import { FounderStory } from '@/components/marketing/home/FounderStory';
@@ -18,6 +14,7 @@ import { ReviewsSection } from '@/components/marketing/home/ReviewsSection';
 import { MobileStickyBar } from '@/components/marketing/home/MobileStickyBar';
 import { FloatingWhatsAppBubble } from '@/components/marketing/home/FloatingWhatsAppBubble';
 import { SetActiveBoxName } from '@/components/marketing/design/ActiveBoxContext';
+import { getActiveFaqs, getActivePackages, getRescueOffer, getSnacksWithImages } from '@/lib/marketing/cachedCatalog';
 
 export const metadata: Metadata = {
   ...buildPageMetadata({
@@ -52,16 +49,15 @@ export default async function TryLandingPage() {
   const businessId = getCurrentBusinessId();
   const [business, packages, rescueOffer, faqs, reviews, snacks] = await Promise.all([
     getCurrentBusiness(),
-    packageRepository.listActive(businessId),
-    productService.getRescueOffer(businessId),
-    faqRepository.listActive(businessId).catch(() => []),
-    reviewService
-      .listPublished(businessId, 9)
+    getActivePackages(businessId),
+    getRescueOffer(businessId),
+    getActiveFaqs(businessId).catch(() => []),
+    getPublishedReviews(businessId, 9)
       .catch(() => ({ reviews: [], totalCount: 0, averageRating: 0, ratingCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } })),
     // Same reasoning again: a failed snack query degrades the
     // "What's inside" section back to the single flat-lay rather than
     // breaking the homepage.
-    snackItemRepository.listWithImages(businessId).catch(() => []),
+    getSnacksWithImages(businessId).catch(() => []),
   ]);
 
   const higherTiers = [...packages].sort((a, b) => a.data.priceKes - b.data.priceKes).slice(1, 3);

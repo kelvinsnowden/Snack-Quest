@@ -5,6 +5,8 @@ import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { parseSnackItemBody } from '@/lib/recipes/parseSnackItemBody';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
 import { priceBookService } from '@/services/priceBookService';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 /** The snack catalogue (§ Box Recipes). Admin rather than super-admin: keeping it current is routine operational work, and gating it higher is how prices go stale. */
 export async function GET(request: Request): Promise<Response> {
@@ -63,6 +65,7 @@ export async function POST(request: Request): Promise<Response> {
       before: null,
       after: { name: parsed.draft.name, expectedUnitCostKes: parsed.draft.expectedUnitCostKes ?? null },
     });
+    invalidateCachedReads(CACHE_TAGS.snackItems);
     return Response.json({ itemId }, { status: 201 });
   } catch (error) {
     if (error instanceof RecipeValidationError) {

@@ -19,6 +19,8 @@ import { loadOrdersInWindow } from '@/lib/analytics/ordersWindow';
 import { paymentIntentRepository } from '@/repositories/paymentIntentRepository';
 import { toMillis } from '@/lib/firestoreTimestamp';
 import { SHIPMENT_STATUS_LABELS } from '@/lib/delivery/transitions';
+import { cachedRead } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 import type { Order, ShipmentStatus, TrafficDaily } from '@/types';
 
 /**
@@ -89,6 +91,55 @@ const REVENUE_STATUSES: Order['status'][] = ['confirmed', 'dispatched', 'deliver
  * customers worth nothing each in the LTV figure, and put seven
  * payments in the bottom of the checkout funnel that nobody made.
  */
+/*
+ * Admin's traffic figures read raw page views, one document per view:
+ * today's traffic reads every view so far today, and the web funnel
+ * reads every view of the last 30 days (21,000+ in production). Each
+ * Admin page load used to repeat those reads in full. They are now kept
+ * (§ Firestore read budget): today's traffic for an hour, and the 30-day
+ * funnel's visitor counts for a day, because one refresh of the funnel
+ * alone reads about 21,000 documents against a free allowance of 50,000
+ * reads a day. A 30-day funnel a day behind still says the same thing.
+ */
+const TODAY_TRAFFIC_REVALIDATE_SECONDS = 60 * 60;
+const WEB_FUNNEL_VISITORS_REVALIDATE_SECONDS = 24 * 60 * 60;
+
+const todaysTraffic = cachedRead(
+  (businessId: string, date: string) => analyticsRollupService.computeTrafficDay(businessId, date),
+  ['analytics-traffic-day'],
+  { tags: [CACHE_TAGS.analytics], revalidateSeconds: TODAY_TRAFFIC_REVALIDATE_SECONDS },
+);
+
+/**
+ * How many distinct visitors viewed any page, and how many reached
+ * `/checkout`, in the last `days` days. Only the two counts are kept,
+ * not the page views themselves.
+ *
+ * `streamRange`, not `listSince` (§ analytics rollups). `listSince`
+ * caps at 20,000 with no ordering, and the 30-day window has matched as
+ * many as 21,426 page views in production, so the capped call would
+ * silently drop rows. The funnel needs the visitor identity on each row
+ * (who reached `/checkout`), which a daily aggregate can't answer.
+ */
+const webFunnelVisitors = cachedRead(
+  async (businessId: string, days: number): Promise<{ visited: number; reachedCheckout: number }> => {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const visited = new Set<string>();
+    const reachedCheckout = new Set<string>();
+    for await (const view of pageViewRepository.streamRange(businessId, since, new Date())) {
+      visited.add(view.visitorId);
+      // A path may carry a query string (`/checkout?box=...`), so match
+      // the path itself rather than the whole recorded string.
+      if ((view.path ?? '').split('?')[0] === '/checkout') {
+        reachedCheckout.add(view.visitorId);
+      }
+    }
+    return { visited: visited.size, reachedCheckout: reachedCheckout.size };
+  },
+  ['analytics-web-funnel-visitors'],
+  { tags: [CACHE_TAGS.analytics], revalidateSeconds: WEB_FUNNEL_VISITORS_REVALIDATE_SECONDS },
+);
+
 export function isRealisedRevenue(order: Order): boolean {
   return (
     REVENUE_STATUSES.includes(order.status) &&
@@ -594,10 +645,7 @@ class BusinessAnalyticsService {
 
     // Today, if the window reaches it — computed live, never stored.
     if (dates.includes(today) && end.getTime() > Date.now() - 24 * 60 * 60 * 1000) {
-      const { rollup, visitorIds } = await analyticsRollupService.computeTrafficDay(
-        businessId,
-        today,
-      );
+      const { rollup, visitorIds } = await todaysTraffic(businessId, today);
       visits.total += rollup.visits;
       for (const [path, count] of Object.entries(rollup.byPath)) {
         byPath[path] = (byPath[path] ?? 0) + count;
@@ -653,39 +701,13 @@ class BusinessAnalyticsService {
   ): Promise<WebFunnel> {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-    /*
-     * `streamRange`, not `listSince` (§ analytics rollups). `listSince`
-     * caps at 20,000 with no ordering, and the 30-day window this
-     * funnel is asked for has matched as many as 21,426 page views in
-     * production — so the capped call would silently drop whichever
-     * ~1,400 rows Firestore felt like leaving out, and this funnel
-     * needs the *visitor identity* on each row (who reached
-     * `/checkout`), which a daily aggregate count can't answer. There
-     * is no rollup for that here — this queries the full range
-     * directly, which at today's volume is one paginated read.
-     */
-    async function loadAllViews() {
-      const views = [];
-      for await (const view of pageViewRepository.streamRange(businessId, since, new Date())) {
-        views.push(view);
-      }
-      return views;
-    }
-
-    const [views, quotes, paySubmits, whatsapp, orders] = await Promise.all([
-      loadAllViews(),
+    const [visitors, quotes, paySubmits, whatsapp, orders] = await Promise.all([
+      webFunnelVisitors(businessId, days),
       analyticsEventRepository.listByEventSince(businessId, FUNNEL_EVENTS.deliveryQuoteServed, since),
       analyticsEventRepository.listByEventSince(businessId, FUNNEL_EVENTS.paySubmitted, since),
       analyticsEventRepository.listByEventSince(businessId, FUNNEL_EVENTS.whatsappOrderStarted, since),
       loadOrdersInWindow(businessId, days, cache),
     ]);
-
-    // A path may carry a query string (`/checkout?box=...`), so match
-    // the path itself rather than the whole recorded string.
-    const visitorsOn = (predicate: (path: string) => boolean) =>
-      new Set(
-        views.filter((view) => predicate((view.path ?? '').split('?')[0])).map((view) => view.visitorId),
-      ).size;
 
     // `REVENUE_STATUSES`, so the bottom of this funnel is the same
     // definition of "a real sale" the revenue card uses. A funnel that
@@ -699,8 +721,8 @@ class BusinessAnalyticsService {
 
     return {
       stages: [
-        { step: 'Visited the site', count: visitorsOn(() => true) },
-        { step: 'Reached the checkout', count: visitorsOn((path) => path === '/checkout') },
+        { step: 'Visited the site', count: visitors.visited },
+        { step: 'Reached the checkout', count: visitors.reachedCheckout },
         { step: 'Saw their delivery total', count: quotes.length },
         { step: 'Pressed “Pay with M-Pesa”', count: paySubmits.length },
         { step: 'Paid', count: paidInRange },

@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
 import { secretSantaBoxByKey } from '@/lib/campaigns/secretSanta';
 import { secretSantaService } from '@/services/secretSantaService';
+import { getSecretSantaBoxes } from '@/lib/marketing/cachedCatalog';
 import { SecretSantaStatusProvider } from '@/components/marketing/secret-santa/SecretSantaStatusProvider';
 import { SecretSantaCheckout } from '@/components/marketing/secret-santa/SecretSantaCheckout';
 import { StringLights } from '@/components/marketing/secret-santa/decor';
@@ -24,10 +25,8 @@ export default async function SecretSantaCheckoutPage({
   const { box } = await searchParams;
   const requested = secretSantaBoxByKey(typeof box === 'string' ? box : '');
   const businessId = getCurrentBusinessId();
-  const [boxes, status] = await Promise.all([
-    secretSantaService.ensureBoxes(businessId),
-    secretSantaService.getStatus(),
-  ]);
+  const boxes = await getSecretSantaBoxes(businessId);
+  const status = secretSantaService.getStatus();
   const options = boxes.map((entry) => ({
     key: entry.definition.key,
     packageId: entry.definition.packageId,

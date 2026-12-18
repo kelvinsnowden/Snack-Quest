@@ -4,9 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { ChevronRight, Check, HelpCircle, Smartphone, Store, Truck } from 'lucide-react';
 import { getCurrentBusinessId } from '@/lib/business/currentBusinessId';
-import { packageRepository } from '@/repositories/packageRepository';
-import { faqRepository } from '@/repositories/faqRepository';
-import { reviewService } from '@/services/reviewService';
+import { getPublishedReviews } from '@/lib/marketing/publishedReviews';
 import { WhatsAppOrderButton } from '@/components/marketing/WhatsAppOrderButton';
 import { WhatsAppCheckoutButton } from '@/components/marketing/WhatsAppCheckoutButton';
 import { buildBoxOrderMessage } from '@/lib/whatsapp/orderLink';
@@ -21,6 +19,7 @@ import { getSiteUrl } from '@/lib/seo/siteUrl';
 import { safeJsonLd } from '@/lib/seo/safeJsonLd';
 import { SNACK_CATEGORIES, SNACK_ORIGIN_COUNTRIES } from '@/lib/packages/snackCategories';
 import { selectProductFaqs } from '@/lib/packages/productFaqs';
+import { getActiveFaqs, getActivePackages, getPackage } from '@/lib/marketing/cachedCatalog';
 
 export async function generateMetadata({
   params,
@@ -29,7 +28,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { packageId } = await params;
   const businessId = getCurrentBusinessId();
-  const box = await packageRepository.findById(businessId, packageId);
+  const box = await getPackage(businessId, packageId);
   if (!box || !box.isActive) {
     return { title: 'Box not found' };
   }
@@ -77,7 +76,7 @@ export default async function BoxDetailPage({
   const { packageId } = await params;
   const businessId = getCurrentBusinessId();
 
-  const box = await packageRepository.findById(businessId, packageId);
+  const box = await getPackage(businessId, packageId);
   if (!box || !box.isActive) {
     notFound();
   }
@@ -87,11 +86,14 @@ export default async function BoxDetailPage({
   // series. Each falls back to empty on failure: a box page must still
   // sell the box if the FAQ or review read has a bad moment.
   const [allBoxes, faqs, reviewSummary] = await Promise.all([
-    packageRepository.listActive(businessId).catch(() => []),
-    faqRepository.listActive(businessId).catch(() => []),
-    reviewService
-      .listPublished(businessId, 3)
-      .catch(() => ({ reviews: [], totalCount: 0, averageRating: 0, ratingCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } })),
+    getActivePackages(businessId).catch(() => []),
+    getActiveFaqs(businessId).catch(() => []),
+    getPublishedReviews(businessId, 3).catch(() => ({
+      reviews: [],
+      totalCount: 0,
+      averageRating: 0,
+      ratingCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
+    })),
   ]);
 
   // The CTA next to this is "Ask a question", not "Order" — buying

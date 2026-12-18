@@ -2,7 +2,8 @@
  * Snack Quest Secret Santa 2026 (§ Christmas pre-order campaign).
  *
  * The fixed facts of the campaign, in one place both the server and the
- * browser read: the 50-order allocation, the deadline, and the two boxes.
+ * browser read: the availability the page shows, the deadline, and the
+ * two boxes.
  * Plain constants and pure functions only, so the landing page's client
  * components can import this without pulling server code into the bundle.
  *
@@ -15,8 +16,17 @@
 
 export const SECRET_SANTA_CAMPAIGN_ID = 'secret-santa-2026';
 
-/** Paid orders the campaign takes before it closes. */
-export const SECRET_SANTA_ALLOCATION = 50;
+/**
+ * What every Secret Santa page, button and `GET /api/campaigns/secret-santa`
+ * say is left: "23 out of 50 available". Change the numbers here.
+ *
+ * Marketing copy set by hand, not a count. Nothing reads orders, checkout
+ * holds or boxes sold elsewhere to work it out, so showing it costs no
+ * database read. Nor is it a limit: more than 50 boxes can be sold and
+ * delivered, and checkout never refuses an order because of it. Only the
+ * deadline closes the campaign.
+ */
+export const SECRET_SANTA_AVAILABILITY = { available: 23, total: 50 } as const;
 
 /** Monday 21 December 2026, 2:00 PM East Africa Time (UTC+3). */
 export const SECRET_SANTA_DEADLINE_ISO = '2026-12-21T14:00:00+03:00';
@@ -24,15 +34,12 @@ export const SECRET_SANTA_DEADLINE_MS = Date.parse(SECRET_SANTA_DEADLINE_ISO);
 export const SECRET_SANTA_DEADLINE_LABEL = 'Monday, 21 December 2026, at 2:00 PM EAT';
 
 /**
- * How long a started checkout keeps its place while the customer answers
- * the M-Pesa prompt.
- *
- * A place is held, not claimed: it never shows as "claimed" and is handed
- * back the moment Safaricom reports a failed or cancelled payment. The hold
- * exists so 50 people paying at the same moment cannot become 53 paid
- * orders. It outlasts the four minutes after which the checkout lets a
- * customer retry (`STK_ATTEMPT_ABANDON_AFTER_MS`), so a payment that is
- * answered late, or whose callback arrives late, still finds its place.
+ * How long a started checkout is listed as "paying right now" in Admin
+ * while the customer answers the M-Pesa prompt. Bookkeeping only: a hold
+ * never stops anyone else from ordering. It is dropped the moment
+ * Safaricom reports a failed or cancelled payment, and outlasts the four
+ * minutes after which the checkout lets a customer retry
+ * (`STK_ATTEMPT_ABANDON_AFTER_MS`).
  */
 export const SECRET_SANTA_HOLD_MS = 15 * 60 * 1000;
 
@@ -90,7 +97,7 @@ export type SecretSantaBoxKey = 'discovery' | 'ultimate';
 
 export interface SecretSantaBoxDefinition {
   key: SecretSantaBoxKey;
-  /** Fixed document id in `packages`, so orders and the allocation agree on which boxes count. */
+  /** Fixed document id in `packages`, so orders and the campaign agree on which boxes count. */
   packageId: string;
   name: string;
   /** The launch price. The package document is what the checkout charges. */
@@ -137,20 +144,11 @@ export function secretSantaBoxByKey(key: string): SecretSantaBoxDefinition | nul
   return SECRET_SANTA_BOXES.find((box) => box.key === key) ?? null;
 }
 
-export type SecretSantaState = 'open' | 'sold_out' | 'closed';
+export type SecretSantaState = 'open' | 'closed';
 
-/**
- * Whether the campaign takes orders. The deadline wins over the count:
- * after 2 PM on the 21st the campaign is closed even with places left.
- */
-export function secretSantaState(claimedCount: number, nowMs: number): SecretSantaState {
-  if (nowMs >= SECRET_SANTA_DEADLINE_MS) return 'closed';
-  if (claimedCount >= SECRET_SANTA_ALLOCATION) return 'sold_out';
-  return 'open';
-}
-
-export function secretSantaRemaining(claimedCount: number): number {
-  return Math.max(0, SECRET_SANTA_ALLOCATION - claimedCount);
+/** Whether the campaign takes orders: open until the deadline, closed from it. There is no sold-out. */
+export function secretSantaState(nowMs: number): SecretSantaState {
+  return nowMs >= SECRET_SANTA_DEADLINE_MS ? 'closed' : 'open';
 }
 
 export interface TimeLeft {
@@ -178,16 +176,29 @@ export function timeLeftUntil(deadlineMs: number, nowMs: number): TimeLeft {
   };
 }
 
-/** What the public status endpoint returns and the page polls. */
+/** What the pages render first and the public status endpoint returns. */
 export interface SecretSantaStatus {
   campaignId: string;
-  allocation: number;
-  claimed: number;
-  remaining: number;
+  /** `SECRET_SANTA_AVAILABILITY.available`: the fixed "23" in "23 out of 50 available". */
+  available: number;
+  /** `SECRET_SANTA_AVAILABILITY.total`: the fixed "50". */
+  total: number;
   state: SecretSantaState;
   deadline: string;
-  /** Server time the figures were read at, so a client can correct a wrong phone clock. */
+  /** Server time the status was made at, so a client can correct a wrong phone clock. */
   serverTimeMs: number;
+}
+
+/** The campaign's status at `nowMs`. Pure: no database read, so any page can show it for free. */
+export function secretSantaStatus(nowMs: number): SecretSantaStatus {
+  return {
+    campaignId: SECRET_SANTA_CAMPAIGN_ID,
+    available: SECRET_SANTA_AVAILABILITY.available,
+    total: SECRET_SANTA_AVAILABILITY.total,
+    state: secretSantaState(nowMs),
+    deadline: SECRET_SANTA_DEADLINE_ISO,
+    serverTimeMs: nowMs,
+  };
 }
 
 /** Max characters on the gift card, the same cap the order record enforces. */

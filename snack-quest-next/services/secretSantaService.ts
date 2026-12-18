@@ -3,14 +3,12 @@ import 'server-only';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { adminFirestore } from '@/lib/firebase/admin';
 import {
-  SECRET_SANTA_ALLOCATION,
+  SECRET_SANTA_AVAILABILITY,
   SECRET_SANTA_BOXES,
   SECRET_SANTA_CAMPAIGN_ID,
-  SECRET_SANTA_DEADLINE_ISO,
   SECRET_SANTA_DEADLINE_MS,
   SECRET_SANTA_HOLD_MS,
-  secretSantaRemaining,
-  secretSantaState,
+  secretSantaStatus,
   type SecretSantaBoxDefinition,
   type SecretSantaStatus,
 } from '@/lib/campaigns/secretSanta';
@@ -26,9 +24,9 @@ import type { Package } from '@/types';
  *
  * The campaign sells through the website checkout every other box uses:
  * same pricing from the package document, same M-Pesa STK push, same
- * callback, same order. What this adds is the one thing a normal box does
- * not have, a shared allocation of 50 paid orders and a deadline, and the
- * two package documents the campaign's boxes live in.
+ * callback, same order. What this adds is a deadline, the fixed
+ * availability the page shows, the two package documents the campaign's
+ * boxes live in, and a sales record for Admin.
  */
 
 export interface SecretSantaBox {
@@ -41,7 +39,6 @@ export interface SecretSantaBox {
 }
 
 export const SECRET_SANTA_LIMITS = {
-  allocation: SECRET_SANTA_ALLOCATION,
   deadlineMs: SECRET_SANTA_DEADLINE_MS,
   holdMs: SECRET_SANTA_HOLD_MS,
 } as const;
@@ -112,97 +109,68 @@ class SecretSantaService {
   }
 
   /**
-   * What the page shows. `claimed` is paid boxes only: paid on the
-   * website, plus paid boxes sold elsewhere and recorded in Admin. A
-   * checkout still waiting on M-Pesa is never counted.
+   * What the page shows: the fixed availability and whether the deadline
+   * has passed. Reads nothing, so it costs nothing per page view.
    */
-  async getStatus(nowMs: number = Date.now()): Promise<SecretSantaStatus> {
-    const ledger = await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID);
-    return {
-      campaignId: SECRET_SANTA_CAMPAIGN_ID,
-      allocation: SECRET_SANTA_ALLOCATION,
-      claimed: ledger.claimedCount,
-      remaining: secretSantaRemaining(ledger.claimedCount),
-      state: secretSantaState(ledger.claimedCount, nowMs),
-      deadline: SECRET_SANTA_DEADLINE_ISO,
-      serverTimeMs: nowMs,
-    };
+  getStatus(nowMs: number = Date.now()): SecretSantaStatus {
+    return secretSantaStatus(nowMs);
   }
 
-  /** The breakdown behind the page's count, for Admin. */
+  /** What has actually sold, for Admin. Never shown on the public page. */
   async getSalesSummary(nowMs: number = Date.now()): Promise<SecretSantaSalesSummary> {
     return salesSummary(await seasonalCampaignRepository.getLedger(SECRET_SANTA_CAMPAIGN_ID), nowMs);
   }
 
-  /**
-   * Records the total number of paid boxes sold outside the website.
-   * Refused, with the most it can be, when it would take places website
-   * customers have already paid for.
-   */
-  async setSoldElsewhere(
-    count: number,
-    actorId: string,
-    nowMs: number = Date.now(),
-  ): Promise<{ saved: true; summary: SecretSantaSalesSummary } | { saved: false; max: number }> {
-    const result = await seasonalCampaignRepository.setSoldElsewhere(
-      SECRET_SANTA_CAMPAIGN_ID,
-      count,
-      { allocation: SECRET_SANTA_ALLOCATION },
-      actorId,
-      nowMs,
-    );
-    if (!result.saved) return { saved: false, max: result.max };
-    return { saved: true, summary: salesSummary(result.ledger, nowMs) };
+  /** Records the total number of paid boxes sold outside the website. Any whole number. */
+  async setSoldElsewhere(count: number, actorId: string, nowMs: number = Date.now()): Promise<SecretSantaSalesSummary> {
+    const ledger = await seasonalCampaignRepository.setSoldElsewhere(SECRET_SANTA_CAMPAIGN_ID, count, actorId, nowMs);
+    return salesSummary(ledger, nowMs);
   }
 
-  /** Holds a place for a checkout about to send an M-Pesa prompt. Keyed by the paying phone. */
+  /**
+   * Notes a checkout about to send an M-Pesa prompt, keyed by the paying
+   * phone, for Admin's "paying right now". Refused only after the deadline.
+   */
   holdPlace(phoneNumber: string, nowMs: number = Date.now()): Promise<HoldResult> {
     return seasonalCampaignRepository.acquireHold(SECRET_SANTA_CAMPAIGN_ID, phoneNumber, SECRET_SANTA_LIMITS, nowMs);
   }
 
-  /** Hands a held place back: the payment failed, was cancelled, or the prompt never went out. */
+  /** Drops a checkout from "paying right now": the payment failed, was cancelled, or the prompt never went out. */
   releasePlace(phoneNumber: string): Promise<void> {
     return seasonalCampaignRepository.releaseHold(SECRET_SANTA_CAMPAIGN_ID, phoneNumber);
   }
 }
 
 export interface SecretSantaSalesSummary {
-  allocation: number;
   paidOnWebsite: number;
   soldElsewhere: number;
-  /** `paidOnWebsite + soldElsewhere`: what the page counts as claimed. */
-  claimed: number;
-  remaining: number;
-  /** Checkouts waiting on an M-Pesa prompt right now. Not counted as claimed. */
+  /** `paidOnWebsite + soldElsewhere`. */
+  totalSold: number;
+  /** Checkouts waiting on an M-Pesa prompt right now. Not counted as sold. */
   payingNow: number;
+  /** The fixed figures the public page shows, whatever has sold: `SECRET_SANTA_AVAILABILITY`. */
+  shown: { available: number; total: number };
   soldElsewhereUpdatedAtMs: number | null;
   soldElsewhereUpdatedBy: string | null;
 }
 
 function salesSummary(ledger: SeasonalCampaignLedger, nowMs: number): SecretSantaSalesSummary {
   return {
-    allocation: SECRET_SANTA_ALLOCATION,
     paidOnWebsite: ledger.paidCount,
     soldElsewhere: ledger.soldElsewhere,
-    claimed: ledger.claimedCount,
-    remaining: secretSantaRemaining(ledger.claimedCount),
+    totalSold: ledger.totalSold,
     payingNow: Object.values(ledger.holds).filter((hold) => hold.expiresAtMs > nowMs).length,
+    shown: { available: SECRET_SANTA_AVAILABILITY.available, total: SECRET_SANTA_AVAILABILITY.total },
     soldElsewhereUpdatedAtMs: ledger.soldElsewhereUpdatedAtMs,
     soldElsewhereUpdatedBy: ledger.soldElsewhereUpdatedBy,
   };
 }
 
-/** What a refused hold tells the buyer. Written for them, not for a log. */
-export function secretSantaRefusalMessage(reason: 'closed' | 'sold_out' | 'busy' | 'contended'): string {
+/** What a refused checkout tells the buyer. Written for them, not for a log. The deadline is the only refusal. */
+export function secretSantaRefusalMessage(reason: 'closed'): string {
   switch (reason) {
     case 'closed':
       return 'Secret Santa pre-orders closed on 21 December at 2:00 PM. Thank you for the love this Christmas.';
-    case 'sold_out':
-      return 'All 50 Christmas orders have been claimed. Thank you for the love this Christmas.';
-    case 'busy':
-      return 'The last boxes are being paid for right now. If any payment does not go through, its place opens again, so try again in a few minutes.';
-    case 'contended':
-      return 'Lots of people are ordering at this exact moment. Please try again in a few seconds.';
   }
 }
 

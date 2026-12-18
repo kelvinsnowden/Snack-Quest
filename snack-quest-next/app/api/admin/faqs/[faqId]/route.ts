@@ -2,6 +2,8 @@ import { verifyStaffSessionFromRequest } from '@/lib/auth/session';
 import { faqRepository, type FaqInput } from '@/repositories/faqRepository';
 import { recordAuditLog } from '@/lib/audit/recordAuditLog';
 import { hasPermission, forbiddenForPermission } from '@/lib/auth/permissions';
+import { invalidateCachedReads } from '@/lib/cache/cachedRead';
+import { CACHE_TAGS } from '@/lib/cache/tags';
 
 interface UpdateFaqBody {
   question?: unknown;
@@ -84,6 +86,7 @@ export async function PATCH(
     after: updated as unknown as Record<string, unknown>,
   });
 
+  invalidateCachedReads(CACHE_TAGS.faqs);
   return Response.json({ faq: updated });
 }
 
@@ -118,5 +121,6 @@ export async function DELETE(
     before: existing as unknown as Record<string, unknown>,
   });
 
+  invalidateCachedReads(CACHE_TAGS.faqs);
   return Response.json({ ok: true });
 }

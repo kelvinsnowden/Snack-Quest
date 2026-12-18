@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { revalidateTag } from 'next/cache';
 
 const { listFlagsMock, setEnabledMock, verifyStaffSessionFromRequestMock } = vi.hoisted(() => ({
   listFlagsMock: vi.fn(),
@@ -63,6 +64,7 @@ describe('PATCH /api/admin/feature-flags', () => {
     setEnabledMock.mockRejectedValue(new UnknownFeatureFlagError('bogus'));
     const response = await patchRoute(jsonRequest('http://localhost/api/admin/feature-flags', { key: 'bogus', enabled: true }));
     expect(response.status).toBe(400);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it('200s and calls setEnabled with the actor uid', async () => {
@@ -71,5 +73,7 @@ describe('PATCH /api/admin/feature-flags', () => {
     const response = await patchRoute(jsonRequest('http://localhost/api/admin/feature-flags', { key: 'global_search', enabled: false }));
     expect(response.status).toBe(200);
     expect(setEnabledMock).toHaveBeenCalledWith('biz-1', 'global_search', false, 'staff-1');
+    // Public pages read flags through a cache (e.g. Secret Santa pre-orders only): a switch must apply at once.
+    expect(revalidateTag).toHaveBeenCalledWith('feature-flags', { expire: 0 });
   });
 });
